@@ -1,0 +1,179 @@
+# Kairo development roadmap
+
+Private Senyu MVP · Proposed delivery sequence · 2026-12-14
+
+[Product scope](REQUIREMENTS.md) · [Domain rules](BUSINESS_LOGIC.md) · [Technical design](Architecture.md)
+
+The first release should take a user from Gmail consent to a trustworthy timeline, actionable mobile reminders and recoverable private records. **The release gate covers the whole workflow.** The repository currently contains planning documents. All implementation and verification work below is pending.
+
+Use phases as dependency gates. Each produces a demonstrable result and tests that remain in subsequent runs. The owner implements core logic and approves policy decisions. Codex can support repository work, fixtures, debugging and review. Estimate dates after measuring delivery of the first end-to-end sync slice and confirming available development time.
+
+## 1. Build order
+
+| Phase | Depends on | Demonstration |
+|---|---|---|
+| 0 · Decisions and feasibility | Source review | Secure test origin, mock contracts, repeatable evaluation plan |
+| 1 · Foundation | 0 | Two isolated accounts, one durable job, responsive shell |
+| 2 · Observe | 1 | Gmail import, incremental sync, restart and recovery |
+| 3 · Record and correct | 1, synthetic intake contract from 2 | Manual and rule-driven application timeline with reversible changes |
+| 4 · Commitments | 3 | Appointment revision, task completion and offer history |
+| 5 · Understand | 2–4 | Shadow interpretation compared with labeled outcomes |
+| 6 · Present and control | 3–5 | Usable daily dashboard, review, export and erasure |
+| 7 · Notify and work offline | 2, 4, 6 | Closed-app Android push, safe deep links and offline summaries |
+| 8 · Qualify and deploy | 0–7 | Restored, measured, privately deployed release |
+
+Start domain fixtures alongside the Gmail adapter once the intake contract is stable. Build UI and operational tests with each phase. Start the Android installation and push feasibility test in phase 0 so network or browser issues surface before phase 7.
+
+## 2. Work packages and exit criteria
+
+### Phase 0 — Resolve scope and test the environment
+
+- [ ] Record the v0.1 status discrepancy and obtain owner decisions at the gates below. Capture stack, job durability, network and retention choices in decision records.
+- [ ] Inventory Senyu storage, available memory, CPU, Ollama device use and backup destination. Prove private HTTPS, Android installation, a generic test push, callback reachability and the proposed off-LAN path with test data.
+- [ ] Prepare a private Google project checklist for consent, scopes, redirect, topic permissions, pull subscription, token lifetime and applicable policy obligations. Keep secrets outside source control.
+- [ ] Define synthetic cases with stable IDs, expected owners, evidence spans, event chronology, final state, abstention and expected notices. Split tuning and held-out families before model experiments. Specify normal workload, import size, burst and outage profiles.
+
+**Exit.** Record feasibility results, unresolved risks, approved test boundaries and sample expected outcomes. No private mailbox content is needed to start development.
+
+### Phase 1 — Build a secure walking skeleton
+
+- [ ] Scaffold the [proposed layout](Architecture.md#2-code-boundaries), version locks, Compose development stack, containerized PostgreSQL, Django migrations, React shell, OpenAPI types and local setup instructions.
+- [ ] Add private account provisioning, login, logout, session protection, preference storage, owner-scoped repositories, database policies and two-user fixtures. Exercise foreign keys and pooled connection reuse.
+- [ ] Build job leasing, retry, command receipts, outbox, typed error responses, health checks and redacted metrics. Implement a harmless test command that survives a worker crash.
+- [ ] Establish CI for formatting, static checks, frontend builds, migrations, unit and database tests, dependency and secret scans. Start encrypted backup and isolated restore scripts. Implement account freeze and cleanup primitives before real data.
+
+**Exit.** A clean checkout starts from documented commands. Two users see independent empty dashboards. A repeated command has one effect. A killed worker resumes. No credentials appear in logs or API responses.
+
+### Phase 2 — Observe Gmail reliably
+
+- [ ] Build fake Gmail and Pub/Sub adapters first. Exercise pagination, duplicate delivery, delayed changes, lost notifications, quota limits, token revocation and expired history.
+- [ ] Add consent and OAuth callback, mailbox identity, credential encryption and reconnect. Separate pause ingestion, pause automation, disconnect and sign-out. Display connection health and import controls.
+- [ ] Implement bounded initial listing, watch anchor, per-page checkpoint, durable source work, incremental history, watch renewal, pull acknowledgement, periodic catch-up and manual resync. Test a new message arriving during import.
+- [ ] Add safe MIME normalization, quoted and forwarded attribution, sent/archive handling, unsupported attachment flags, unavailable sources and authorized manual reprocessing. Discard unrelated content. Keep automatic domain writes disabled.
+- [ ] Verify the real integration on an authorized test mailbox after privacy and Google setup checks. Compare known fixture IDs against discovered sources and coverage intervals.
+
+**Exit.** Interrupt each page and cursor boundary, restart, then expire the cursor. Recover available messages without duplicate work effects. Show unresolved gaps, failed jobs and last success accurately. Revocation blocks further reads. Reconnecting a different mailbox never inherits old progress.
+
+### Phase 3 — Make the timeline authoritative
+
+- [ ] Build process, party, identifier, evidence, event, correction and review migrations. Add manual create, edit, archive, timeline and evidence views. Render partial information honestly.
+- [ ] Implement BL-04 matching and BL-05 conversion with explicit evidence first. Cover agencies, several roles, new attempts, cross-thread links, recently closed records, conflicting IDs and unassigned evidence.
+- [ ] Implement event families and BL-07 transition guards as pure functions. Generate table-driven tests for active, parallel, terminal, reopened and user-corrected states. Vary receipt order independently of effective time.
+- [ ] Build atomic command handling with owner serialization, stale version checks, scoped manual overrides, review grouping and effect dependencies. Add impact preview, approve/edit/reject/dismiss, reassign, unlink, merge, split and compensating undo.
+- [ ] Add a deterministic acknowledgment path from a synthetic source through the same validator. Race two creation attempts and a simultaneous manual correction.
+
+**Exit.** Demonstrate a single evidence-backed acknowledgment, a correctly linked new thread and a held ambiguous rejection. Replay preserves user changes. Undo retains independent later events. All tests run without Ollama.
+
+### Phase 4 — Track commitments independently of stage
+
+- [ ] Add safe textual calendar parsing, appointment identities, tentative alternatives, revision history, links, locations, rounds, cancellation and elapsed status. Test daylight-saving gaps, overlaps and unknown zones.
+- [ ] Implement task identity, deadline revisions, explicit sent-message fulfillment, completion, dismissal, reopening and derived overdue. Retain continuing obligations on terminal transitions.
+- [ ] Store attributed compensation statements, ranges, periods, components, conditions and amendments. Distinguish offer receipt, acceptance, negotiation and hiring confirmation.
+- [ ] Add detail panels, manual edits and review previews. Generate and invalidate reminder intents with a test clock. Extend merge, reassignment and reversal tests to every dependent entity.
+
+**Exit.** Replay an old invitation after a reschedule. Only the new revision remains active. Two pending tasks coexist. A passed deadline changes urgency only. An attachment-only offer or unclear zone exposes missing evidence.
+
+### Phase 5 — Evaluate intelligence in shadow mode
+
+- [ ] Establish a rules-only discovery baseline including digests, personalized outreach, templated mail, mixed claims, adversarial instructions and quoted text. Measure false negatives before adding exclusions.
+- [ ] Build bounded owner-scoped candidate queries with correction history and expansion on ambiguity. Measure whether the right process was retrieved separately from whether the final match was correct.
+- [ ] Add the local Ollama adapter, strict proposal parser, source-span checks, injected failure modes and model/version manifest. Compare candidate models and context sizes on Senyu. Record a decision on whether semantic retrieval merits an experiment.
+- [ ] Run end-to-end shadow processing without mutating recruitment data, opening user reviews or sending alerts. Compare decisions to labels. Exercise timeout, malformed output, fabricated facts, prompt injection, overload and unavailable inference.
+- [ ] Implement per-category automation flags, global pause, bounded retries and fresh validation on resume. Run approved categories against synthetic data through the real command path.
+
+**Exit.** Publish the evaluation report described below. Unsupported claims cannot mutate state. Demonstrate that sync and manual edits remain responsive during an inference outage. Keep unqualified categories in shadow or review.
+
+### Phase 6 — Complete daily workflows and data controls
+
+- [ ] Build mobile priorities, pipeline, desktop Kanban, filters, search, detail timeline, evidence navigation, review inbox and operational recovery controls. Include empty, loading, stale, partial, unavailable and retry states.
+- [ ] Implement BL-16 statistics. Test totals after merge, conversion, archive, deletion, correction and reopening. Cover historical offers versus current stage, unknown start dates, cohort versus activity dates and undefined rates.
+- [ ] Finish settings for time zone, mailbox, import, automation, privacy, device preferences and reminders. Test keyboard flow, focus, accessible names, contrast, screen-reader output and touch sizes.
+- [ ] Implement scoped JSON export, protected expiry, record deletion preview, optional suppression, shared evidence redaction, full erasure and backup exclusions. Exercise deletion while jobs are in flight and replay after deletion.
+
+**Exit.** On a phone, find the next interview, inspect the evidence, resolve a disputed association and complete a task. Export one user's history and erase their records. Verify another user's unchanged data and an unchanged Gmail mailbox.
+
+### Phase 7 — Deliver timely notices and offline access
+
+- [ ] Implement in-app history, significance rules, historical suppression, quiet hours, reminder offsets, revision checks, retry and supersession. Test import, outage catch-up, automation pause and overlapping reminder windows with a controlled clock.
+- [ ] Add manifest, icons, service worker, install guidance, explicit permission, subscription rotation/removal, generic previews, authenticated deep links and per-device dispatch records. Test denied permission, expired subscriptions, retries and deleted targets.
+- [ ] Cache the static shell and explicitly permitted IndexedDB fields. Disable offline writes. Test server outage, stale snapshots, offline sign-out, multiple tabs, account switch and cache migration across a service worker update.
+- [ ] On physical Android Chrome, close the installed PWA, trigger a current interview, tap through sign-in and replay the message. Repeat on the approved network paths. Verify responsive desktop Chrome and Edge.
+
+**Exit.** Capture real-device evidence of the correct authorized record opening with one logical notice. Demonstrate that stale reminders never dispatch in the test suite, in-app history survives permission loss and a second account cannot view cached data.
+
+### Phase 8 — Qualify and operate the private release
+
+- [ ] Deploy pinned images to an isolated Senyu environment. Test upgrade from the prior schema, rollback, key rotation, worker loss, provider outage, low storage, backlog recovery and operator alerts.
+- [ ] Run all acceptance and regression cases, including cross-owner probes for search, jobs, model context, export, deep links, subscriptions, logs and offline cache. Complete accessibility, performance and privacy reviews.
+- [ ] Restore an encrypted backup predating a deletion into isolated containers. Apply exclusions before enabling traffic. Check evidence, manual corrections, pending work, cursors and notices. Measure data loss and recovery duration. Record exceptions and repeat after fixes.
+- [ ] Document setup, deploy, rollback, backup/restore, watch renewal, reconnect, stuck jobs, alert failure, model rollback, data export and erasure. Attach sanitized test reports and decision records to the release.
+- [ ] Start private operation in shadow mode. Compare authorized samples to expected results, then enable qualified low-consequence categories first. Evaluate consequential categories separately. Revalidate pending work and keep a category kill switch.
+
+**Exit.** Owner reviews release evidence and unresolved risks. Release only when all mandatory scenarios and approved targets pass, backups are restorable and live end-to-end automation has been demonstrated safely. Public onboarding remains disabled.
+
+## 3. Decision register
+
+The defaults below guide implementation experiments. Record approvals in the owning specification and technical consequences in decision records. Do not silently promote benchmark targets to commitments.
+
+| Decision | Working assumption or question | Resolve before |
+|---|---|---|
+| D-01, D-03, P-01 | One Gmail mailbox per user, adjustable 30-day history, sent and archived included, drafts/spam/trash excluded automatically | Phase 2 live import |
+| D-02, P-02 | Separate opportunities, conversion on confirmed candidacy including selection interview | Phase 3 conversion |
+| P-03, P-13 | Nonlinear phases, explicit reopening and hiring evidence, no inactivity closure | Phase 3 transition approval |
+| D-04, P-04 | Body and safe textual calendar data, review material unsupported attachments | Phase 2 parsing and phase 4 calendar tests |
+| D-05, P-05 | Choose evidence, log, export, suppression and backup lifetimes, restore exclusions and full-erasure disclosure | Before storing real personal data |
+| D-06, P-06 | Confirm BL-14 categories, 24 h/1 h interview and 24 h/2 h deadline offsets, quiet hours opt-in | Phase 7 live dispatch |
+| D-07, P-07 | Decide whether off-LAN access is required. Test private VPN, DNS, HTTPS and redirect options | Phase 0 network design, confirm before phase 7 |
+| D-08, P-08 | Minimal read-only snapshot, shared-device limitations and supported browsers | Phase 7 cache rollout |
+| D-09, P-09 | Approve eligible automation categories and evidence thresholds from shadow results | Before each live automation change |
+| D-10, P-10 | Agree representative workload and evaluation protocol, then ratify measured service and quality goals | Protocol in phase 0, targets before phase 8 sign-off |
+| D-11, P-11 | Private use, explicitly authorized test users only, Google policy review | Before real consent and any future distribution |
+| P-12 | Separate ingestion and automation pause, existing reminders continue, archive changes visibility only | Phases 2–3 and phase 7 replay tests |
+| P-14 | Preserve date-only deadlines, withhold precise overdue/reminder behavior without supported zone/time | Phase 4 date rules |
+
+## 4. Test ownership and traceability
+
+Each row assigns a primary verification phase. Keep earlier tests running throughout development. For each case record the source ID, fixture, execution command or manual protocol, expected result, observed result and evidence location. AC identifiers refer to [requirements section 5](REQUIREMENTS.md), T identifiers to [business logic section 18](BUSINESS_LOGIC.md).
+
+| Phase | Functional and domain coverage | Release scenarios | Regression fixtures |
+|---|---|---|---|
+| 1 · Ownership | FR-01, BL-01, BL-13 | AC-15 repeated through phase 8 | T28 |
+| 2 · Intake | FR-01, FR-02, FR-03, BL-02, BL-13 | AC-10, AC-11 | T22, T33, T38 |
+| 3 · Identity, history and correction | FR-04, FR-05, FR-08, BL-03, BL-04, BL-05, BL-06, BL-07, BL-12, BL-13 | AC-01, AC-02, AC-03, AC-05, AC-06, AC-12, AC-16 | T01–T06, T08, T09, T20, T21, T25, T26, T32, T39 |
+| 4 · Commitments | FR-06, FR-07, BL-08, BL-09, BL-10 | AC-07, AC-20 | T10–T19, T31, T34, T40 |
+| 5 · Interpretation | FR-03, FR-08, BL-11, BL-18 | AC-08, AC-09 | T07, T23, T24, T30 |
+| 6 · Presentation and control | FR-10, FR-12, BL-12, BL-15, BL-16 | AC-19 | T27 |
+| 7 · Delivery and offline | FR-09, FR-11, BL-14, BL-15 | AC-04, AC-13, AC-14, AC-17 | T29, T36, T37 |
+| 8 · Recovery and full regression | All functional requirements, BL-17, BL-18 | AC-18 and rerun AC-01–20 | T35 and rerun T01–T40 |
+
+| Quality requirements | Evidence required |
+|---|---|
+| NFR-01, NFR-02, NFR-03 | Two-owner negative tests, session and input abuse tests, encrypted secret inspection, log/cache and retention checks |
+| NFR-04, NFR-07 | Crash and replay matrix with one logical effect, traceable decisions and safe compensations |
+| NFR-05, NFR-06 | Senyu latency, resource peaks, backlog age and drain measurements under normal and degraded load |
+| NFR-08, NFR-09 | Demonstrated health indicators and operator alerts, dated restore report and measured recovery |
+| NFR-10, NFR-14 | Core workflow accessibility review, browser/device matrix, approved network paths and offline failure tests |
+| NFR-11, NFR-12 | Repeatable migration/deploy/rollback, traceability report, private OAuth readiness and policy review |
+| NFR-13 | Versioned held-out evaluation with counts, failure analysis and rollout decision per category |
+
+## 5. Measurement and release rules
+
+**Mandatory checks.** All deterministic invariants, critical security tests, AC-01 through AC-20 and T01 through T40 must pass. A cross-owner disclosure, unsafe automatic mutation, duplicate logical effect or resurrected account blocks release. Disable affected automation, preserve pending work, fix the cause and rerun regression. A high aggregate model score cannot waive a failing invariant.
+
+**Evaluation protocol.** Freeze labels and separate related threads, templates and attempts across tuning and held-out sets to limit leakage. Include rare terminal events, ordinary mail, ambiguous gold cases, reordered evidence and malicious content. Record dataset revision, rules, prompt, model digest, retrieval settings, hardware, counts by class and errors. Report ambiguous cases against expected abstention. Use undefined for empty denominators.
+
+| Measure | Calculation or test | Provisional target |
+|---|---|---|
+| Discovery recall | Relevant discovered / all relevant | ≥95% |
+| Discovery precision | Relevant discovered / all predicted relevant | ≥90% |
+| Automatic match precision | Correct automatic associations / all automatic associations, with new creations reported separately | ≥98% |
+| Unsafe mutations | Unsupported effects in curated regression | Zero |
+| End-to-end latency | Provider receipt to committed record for current eligible messages under agreed healthy load. Report delayed provider delivery, backfill and outages separately. | p95 ≤2 minutes |
+| Online reads | Client request to usable response for home, list and detail on agreed network | p95 ≤1 second |
+| Recovery | Last recoverable data age at simulated failure and elapsed time until verified usable service | Daily backup, RPO ≤24 h, RTO ≤4 h |
+
+Also report eligible decisions automatically resolved / all eligible decisions, review and abstention rates, candidate recall, false merges and splits, per-field extraction accuracy including unknowns, duplicate effects, model calls per message and resource cost. Compare identical workloads with and without inference. Record load, sample size, queue age, processing time, CPU, RAM, VRAM and disk peaks. Re-run after any rule, prompt, model or retrieval change.
+
+## 6. Beyond the private MVP
+
+Defer multiple mailboxes, other providers, OCR, calendar writes, offline editing, native clients, advanced analytics and commercialization. Automated job applications, email sending and mailbox modification remain outside scope. Public distribution needs a separate consent, verification, security, privacy and deletion review. No roadmap phase authorizes an external recruitment action.
