@@ -1,9 +1,9 @@
 # Kairo — Product Requirements
 
-**Version:** 0.1 · Draft for product review  
+**Version:** 0.1 · Accepted product baseline<br>
 **Date:** 2026-12-14  
-**Status:** Proposed MVP baseline; not approved for implementation  
-**Companion documents:** BUSINESS_LOGIC.md, ARCHITECTURE.md, README.md (to be developed subsequently)
+**Status:** Accepted for planning and development. Unresolved policy targets remain provisional<br>
+**Companion documents:** [Business logic](BUSINESS_LOGIC.md), [Architecture](Architecture.md), [Roadmap](ROADMAP.md), [README](../README.md)
 
 ## 1. Purpose and vision
 
@@ -134,7 +134,7 @@ Automated job searching, applying, email sending or modification, résumé gener
 | NFR-11 | Maintainability | Keep requirements traceable to tests and later business rules; maintain repeatable deployment, configuration and migration procedures; document operational recovery. |
 | NFR-12 | Compliance | Observe Google API user data and OAuth policies. Public distribution is blocked until applicable verification, security assessment, consent, privacy, retention and deletion obligations are resolved. |
 | NFR-13 | Evaluation | Maintain a versioned, representative evaluation set of synthetic or appropriately authorized/redacted recruitment messages. Measure discovery precision/recall, application matching accuracy, extraction correctness, unsafe transitions, abstention/review rate and inference usage. Do not use private mailbox data for external model training. |
-| NFR-14 | Connectivity | Provide secure mobile access in the agreed deployment environment; explicitly decide whether off-LAN access is an MVP requirement. A server outage must be communicated rather than represented as an empty pipeline. |
+| NFR-14 | Connectivity | Provide secure mobile access in the agreed deployment environment; limit MVP access to the local network. A server outage must be communicated rather than represented as an empty pipeline. |
 
 ## 5. Release acceptance scenarios
 
@@ -179,12 +179,12 @@ Multiple mailboxes and providers; external calendar integration; richer attachme
 ## 8. Engineering constraints and document ownership
 
 - Initial deployment: Senyu, Ubuntu, Docker, Ollama, Intel i5-12400F, 32 GB RAM, AMD RX 7600 8 GB VRAM. Databases must run in containers.
-- Django and React are preferred initial frameworks, not finalized here. PostgreSQL, pgvector, Redis, Celery, Pub/Sub, model choices and retrieval mechanisms remain architecture candidates.
+- Development and deployment run on Senyu. The selected stack is recorded in [Architecture.md](Architecture.md).
 - Developer implements most core logic; Codex is the repository-aware engineering partner; ChatGPT assists product and domain reasoning.
 - BUSINESS_LOGIC.md owns event taxonomy, lifecycle transitions, entity identity and matching rules, confidence/abstention policies, chronology, reminder semantics, review and reversal rules, and metric definitions.
-- ARCHITECTURE.md owns component selection, storage schemas, APIs, queues, deployment topology, synchronization implementation, security mechanisms and operational design. README.md owns setup and repository conventions.
+- Architecture.md owns component selection, storage schemas, APIs, queues, deployment topology, synchronization implementation, security mechanisms and operational design. README.md owns setup and repository conventions.
 
-## 9. Open product decisions requiring owner approval
+## 9. Product decisions and proposed defaults
 
 | ID | Decision | Proposed MVP default |
 |---|---|---|
@@ -194,7 +194,7 @@ Multiple mailboxes and providers; external calendar integration; richer attachme
 | D-04 | Attachment scope | Email body and safe textual calendar invitation data; flag other attachments for review. |
 | D-05 | Retention | Persist relevant evidence/excerpts and derived records; discard unrelated content after processing; exact retention periods and deletion/backup policy unresolved. |
 | D-06 | Notification policy | Significant events plus configurable deadline reminders, privacy-safe previews; exact cadence and quiet hours unresolved. |
-| D-07 | Mobile reachability | Prefer secure access outside the home LAN if routine mobile use demands it; deployment method deferred. |
+| D-07 | Mobile reachability | **Decided.** LAN-only access for the initial release. Remote access is deferred. |
 | D-08 | Offline scope | Read-only minimal summaries, schedules and actions; no offline mutations. |
 | D-09 | Automation rollout | Begin with controlled evaluation/shadow runs, enable validated high-confidence automation; uncertainty review only where consequential. |
 | D-10 | Service/evaluation targets | Proposed targets in sections 4–5; benchmark and approve before release. |

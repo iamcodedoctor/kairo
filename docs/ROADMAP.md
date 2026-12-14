@@ -1,10 +1,10 @@
 # Kairo development roadmap
 
-Private Senyu MVP · Proposed delivery sequence · 2026-12-14
+Private Senyu MVP · Development sequence · 2026-12-14
 
 [Product scope](REQUIREMENTS.md) · [Domain rules](BUSINESS_LOGIC.md) · [Technical design](Architecture.md)
 
-The first release should take a user from Gmail consent to a trustworthy timeline, actionable mobile reminders and recoverable private records. **The release gate covers the whole workflow.** The repository currently contains planning documents. All implementation and verification work below is pending.
+The first release should take a user from Gmail consent to a trustworthy timeline, actionable mobile reminders and recoverable private records. **The release gate covers the whole workflow.** **Phase 0 is complete. Start phase 1 with separate development and deployment configurations on Senyu.** Application implementation is pending.
 
 Use phases as dependency gates. Each produces a demonstrable result and tests that remain in subsequent runs. The owner implements core logic and approves policy decisions. Codex can support repository work, fixtures, debugging and review. Estimate dates after measuring delivery of the first end-to-end sync slice and confirming available development time.
 
@@ -12,7 +12,7 @@ Use phases as dependency gates. Each produces a demonstrable result and tests th
 
 | Phase | Depends on | Demonstration |
 |---|---|---|
-| 0 · Decisions and feasibility | Source review | Secure test origin, mock contracts, repeatable evaluation plan |
+| 0 · Decisions and feasibility | Source review | Agreed stack, LAN boundary and verified host inventory |
 | 1 · Foundation | 0 | Two isolated accounts, one durable job, responsive shell |
 | 2 · Observe | 1 | Gmail import, incremental sync, restart and recovery |
 | 3 · Record and correct | 1, synthetic intake contract from 2 | Manual and rule-driven application timeline with reversible changes |
@@ -22,32 +22,42 @@ Use phases as dependency gates. Each produces a demonstrable result and tests th
 | 7 · Notify and work offline | 2, 4, 6 | Closed-app Android push, safe deep links and offline summaries |
 | 8 · Qualify and deploy | 0–7 | Restored, measured, privately deployed release |
 
-Start domain fixtures alongside the Gmail adapter once the intake contract is stable. Build UI and operational tests with each phase. Start the Android installation and push feasibility test in phase 0 so network or browser issues surface before phase 7.
+Testing is manual-first. Use the scenario IDs below as a checklist and record brief results with the feature being tested. Automate selectively where repetition or concurrency makes manual checks unreliable. Keep security and data-integrity outcomes mandatory. No separate test harness or Google project guide is needed to start.
 
 ## 2. Work packages and exit criteria
 
-### Phase 0 — Resolve scope and test the environment
+### Phase 0 — Scope and Senyu inventory · Complete
 
-- [ ] Record the v0.1 status discrepancy and obtain owner decisions at the gates below. Capture stack, job durability, network and retention choices in decision records.
-- [ ] Inventory Senyu storage, available memory, CPU, Ollama device use and backup destination. Prove private HTTPS, Android installation, a generic test push, callback reachability and the proposed off-LAN path with test data.
-- [ ] Prepare a private Google project checklist for consent, scopes, redirect, topic permissions, pull subscription, token lifetime and applicable policy obligations. Keep secrets outside source control.
-- [ ] Define synthetic cases with stable IDs, expected owners, evidence spans, event chronology, final state, abstention and expected notices. Split tuning and held-out families before model experiments. Specify normal workload, import size, burst and outage profiles.
+- [x] Lock the [MVP stack](Architecture.md#1-system-shape) and accept the v0.1 scope. Select exact dependency versions during phase 1.
+- [x] Develop and deploy on Senyu. Limit initial access to the local network. Defer off-LAN access.
+- [x] Inspect host resources, Docker and local inference.
+- [x] Use manual testing for most workflows. Defer detailed evaluation planning until phase 5 and Google project documentation until useful.
 
-**Exit.** Record feasibility results, unresolved risks, approved test boundaries and sample expected outcomes. No private mailbox content is needed to start development.
+| Senyu check on 2026-12-14 | Observed result |
+|---|---|
+| OS and CPU | Ubuntu 26.04.1 LTS, Intel i5-12400F, 6 cores and 12 threads |
+| Memory | 32 GB installed per owner, 30 GiB reported, 28 GiB available, 8 GiB swap |
+| Storage | Main NVMe filesystem 807 GiB free of 937 GiB. Separate /data filesystem 219 GiB free of 220 GiB. Both are on Senyu. |
+| Runtime | Docker Engine 29.10.2, Compose 5.8.1, Python 3.14.4, Node 26.15.0 |
+| Inference | Ollama 0.40.22, Radeon RX 7600 with about 8 GB VRAM. Short qwen3:4b generation at 2,048 context reported 100% GPU placement. Output did not follow the requested format within six tokens. Model selection and accuracy remain open. |
+| Network | No TCP listener observed on 80, 443, 5432, 8000 or 5173. Ollama listened on wildcard port 11434. Firewall reachability was not tested. |
 
-### Phase 1 — Build a secure walking skeleton
+**Exit.** The host is ready for scaffolding. Live HTTPS, OAuth, Android push and restore checks require later components. No server configuration changed during inventory.
 
+### Phase 1 — Build the repository foundation
+
+- [ ] Separate development and deployment Compose projects, volumes, credentials and hostnames. Start development on loopback. Verify LAN HTTPS and Android trust before device testing. Check Ollama port access before sending private content. Choose an off-host backup destination before live data.
 - [ ] Scaffold the [proposed layout](Architecture.md#2-code-boundaries), version locks, Compose development stack, containerized PostgreSQL, Django migrations, React shell, OpenAPI types and local setup instructions.
 - [ ] Add private account provisioning, login, logout, session protection, preference storage, owner-scoped repositories, database policies and two-user fixtures. Exercise foreign keys and pooled connection reuse.
 - [ ] Build job leasing, retry, command receipts, outbox, typed error responses, health checks and redacted metrics. Implement a harmless test command that survives a worker crash.
-- [ ] Establish CI for formatting, static checks, frontend builds, migrations, unit and database tests, dependency and secret scans. Start encrypted backup and isolated restore scripts. Implement account freeze and cleanup primitives before real data.
+- [ ] Provide lightweight local build and migration checks. Add focused automated regressions as needed. Start encrypted backup and isolated restore scripts. Implement account freeze and cleanup primitives before real data.
 
 **Exit.** A clean checkout starts from documented commands. Two users see independent empty dashboards. A repeated command has one effect. A killed worker resumes. No credentials appear in logs or API responses.
 
 ### Phase 2 — Observe Gmail reliably
 
 - [ ] Build fake Gmail and Pub/Sub adapters first. Exercise pagination, duplicate delivery, delayed changes, lost notifications, quota limits, token revocation and expired history.
-- [ ] Add consent and OAuth callback, mailbox identity, credential encryption and reconnect. Separate pause ingestion, pause automation, disconnect and sign-out. Display connection health and import controls.
+- [ ] Configure the private Google project, scopes, redirect and Pub/Sub permissions without a separate setup guide. Add consent and OAuth callback, mailbox identity, credential encryption and reconnect. Separate pause ingestion, pause automation, disconnect and sign-out. Display connection health and import controls.
 - [ ] Implement bounded initial listing, watch anchor, per-page checkpoint, durable source work, incremental history, watch renewal, pull acknowledgement, periodic catch-up and manual resync. Test a new message arriving during import.
 - [ ] Add safe MIME normalization, quoted and forwarded attribution, sent/archive handling, unsupported attachment flags, unavailable sources and authorized manual reprocessing. Discard unrelated content. Keep automatic domain writes disabled.
 - [ ] Verify the real integration on an authorized test mailbox after privacy and Google setup checks. Compare known fixture IDs against discovered sources and coverage intervals.
@@ -58,11 +68,11 @@ Start domain fixtures alongside the Gmail adapter once the intake contract is st
 
 - [ ] Build process, party, identifier, evidence, event, correction and review migrations. Add manual create, edit, archive, timeline and evidence views. Render partial information honestly.
 - [ ] Implement BL-04 matching and BL-05 conversion with explicit evidence first. Cover agencies, several roles, new attempts, cross-thread links, recently closed records, conflicting IDs and unassigned evidence.
-- [ ] Implement event families and BL-07 transition guards as pure functions. Generate table-driven tests for active, parallel, terminal, reopened and user-corrected states. Vary receipt order independently of effective time.
+- [ ] Implement event families and BL-07 transition guards as pure functions. Use table-driven cases for active, parallel, terminal, reopened and user-corrected states. Vary receipt order independently of effective time.
 - [ ] Build atomic command handling with owner serialization, stale version checks, scoped manual overrides, review grouping and effect dependencies. Add impact preview, approve/edit/reject/dismiss, reassign, unlink, merge, split and compensating undo.
 - [ ] Add a deterministic acknowledgment path from a synthetic source through the same validator. Race two creation attempts and a simultaneous manual correction.
 
-**Exit.** Demonstrate a single evidence-backed acknowledgment, a correctly linked new thread and a held ambiguous rejection. Replay preserves user changes. Undo retains independent later events. All tests run without Ollama.
+**Exit.** Demonstrate a single evidence-backed acknowledgment, a correctly linked new thread and a held ambiguous rejection. Replay preserves user changes. Undo retains independent later events. Verify these scenarios without Ollama.
 
 ### Phase 4 — Track commitments independently of stage
 
@@ -97,7 +107,7 @@ Start domain fixtures alongside the Gmail adapter once the intake contract is st
 - [ ] Implement in-app history, significance rules, historical suppression, quiet hours, reminder offsets, revision checks, retry and supersession. Test import, outage catch-up, automation pause and overlapping reminder windows with a controlled clock.
 - [ ] Add manifest, icons, service worker, install guidance, explicit permission, subscription rotation/removal, generic previews, authenticated deep links and per-device dispatch records. Test denied permission, expired subscriptions, retries and deleted targets.
 - [ ] Cache the static shell and explicitly permitted IndexedDB fields. Disable offline writes. Test server outage, stale snapshots, offline sign-out, multiple tabs, account switch and cache migration across a service worker update.
-- [ ] On physical Android Chrome, close the installed PWA, trigger a current interview, tap through sign-in and replay the message. Repeat on the approved network paths. Verify responsive desktop Chrome and Edge.
+- [ ] On physical Android Chrome, close the installed PWA, trigger a current interview, tap through sign-in and replay the message. Repeat on the LAN and check the unavailable state away from the LAN. Verify responsive desktop Chrome and Edge.
 
 **Exit.** Capture real-device evidence of the correct authorized record opening with one logical notice. Demonstrate that stale reminders never dispatch in the test suite, in-app history survives permission loss and a second account cannot view cached data.
 
@@ -123,10 +133,10 @@ The defaults below guide implementation experiments. Record approvals in the own
 | D-04, P-04 | Body and safe textual calendar data, review material unsupported attachments | Phase 2 parsing and phase 4 calendar tests |
 | D-05, P-05 | Choose evidence, log, export, suppression and backup lifetimes, restore exclusions and full-erasure disclosure | Before storing real personal data |
 | D-06, P-06 | Confirm BL-14 categories, 24 h/1 h interview and 24 h/2 h deadline offsets, quiet hours opt-in | Phase 7 live dispatch |
-| D-07, P-07 | Decide whether off-LAN access is required. Test private VPN, DNS, HTTPS and redirect options | Phase 0 network design, confirm before phase 7 |
+| D-07, P-07 | **Decided.** LAN only. Validate DNS, HTTPS and redirects on Senyu | Phase 0 complete, verify in phases 1–2 |
 | D-08, P-08 | Minimal read-only snapshot, shared-device limitations and supported browsers | Phase 7 cache rollout |
 | D-09, P-09 | Approve eligible automation categories and evidence thresholds from shadow results | Before each live automation change |
-| D-10, P-10 | Agree representative workload and evaluation protocol, then ratify measured service and quality goals | Protocol in phase 0, targets before phase 8 sign-off |
+| D-10, P-10 | Agree representative workload and evaluation protocol, then ratify measured service and quality goals | Protocol in phase 5, targets before phase 8 sign-off |
 | D-11, P-11 | Private use, explicitly authorized test users only, Google policy review | Before real consent and any future distribution |
 | P-12 | Separate ingestion and automation pause, existing reminders continue, archive changes visibility only | Phases 2–3 and phase 7 replay tests |
 | P-14 | Preserve date-only deadlines, withhold precise overdue/reminder behavior without supported zone/time | Phase 4 date rules |

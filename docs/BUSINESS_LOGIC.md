@@ -7,7 +7,7 @@
 
 ## 1. Purpose and authority
 
-Kairo observes recruitment communications and maintains an evidence-backed account of a user's recruitment journey. The user applies for jobs; Kairo manages everything that follows insofar as it can observe it. This document specifies domain semantics, decisions, invariants and expected behavior, not database schemas, APIs, frameworks, infrastructure or implementation algorithms. REQUIREMENTS.md owns product scope; ARCHITECTURE.md owns technical realization. Where requirements leave policy open, this document supplies proposed defaults explicitly identified in section 20. Do not interpret a proposal as permission to expand MVP scope.
+Kairo observes recruitment communications and maintains an evidence-backed account of a user's recruitment journey. The user applies for jobs; Kairo manages everything that follows insofar as it can observe it. This document specifies domain semantics, decisions, invariants and expected behavior, not database schemas, APIs, frameworks, infrastructure or implementation algorithms. REQUIREMENTS.md owns product scope; Architecture.md owns technical realization. Where requirements leave policy open, this document supplies proposed defaults explicitly identified in section 20. Do not interpret a proposal as permission to expand MVP scope.
 
 ## 2. Domain vocabulary and invariants (BL-01)
 
@@ -340,7 +340,7 @@ The owner accepted REQUIREMENTS.md as the baseline, but did not individually set
 | P-04 | Attachments (D-04) | Email body and safe textual calendar data; flag material unsupported attachments. |
 | P-05 | Retention/deletion (D-05) | Minimal evidence and optional suppression; exact retention, suppression lifetime, backup expiry and export policy require approval. |
 | P-06 | Notifications (D-06) | Category defaults and reminder offsets in section 15; quiet hours opt-in. |
-| P-07 | Reachability (D-07) | Secure off-LAN access preferred; product owner/architecture to settle deployment reachability. |
+| P-07 | Reachability (D-07) | **Decided.** LAN-only access to Senyu for the initial release. |
 | P-08 | Offline (D-08) | Read-only minimal snapshot; no offline writes. |
 | P-09 | Automation (D-09) | Shadow evaluation, selective autonomy, stronger evidence for consequential changes; measured thresholds TBD. |
 | P-10 | Targets (D-10) | Requirements targets provisional pending benchmark and representative data. |

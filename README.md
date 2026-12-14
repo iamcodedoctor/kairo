@@ -8,7 +8,7 @@ Rather than requiring users to manually maintain an application tracker, Kairo o
 
 ## Project status
 
-**Phase: Architecture and development planning.**
+**Phase 0 complete. Next up is the repository foundation.**
 
 Kairo is Project 001 in a practical software engineering initiative focused on building, deploying and operating production-quality applications. Its initial release is intended for personal use on **Senyu**, a self-hosted Ubuntu server, with multi-user isolation designed in from the beginning.
 
@@ -68,22 +68,23 @@ This illustrates product behavior, not a finalized service architecture or proce
 
 | Document | Responsibility | Status |
 | --- | --- | --- |
-| [REQUIREMENTS.md](REQUIREMENTS.md) | Product scope, functional and non-functional requirements, acceptance criteria and constraints | Accepted baseline; proposed policy targets remain reviewable |
-| [BUSINESS_LOGIC.md](BUSINESS_LOGIC.md) | Domain rules, entity resolution, lifecycle management, automation and edge cases | Draft prepared for architecture planning |
-| ARCHITECTURE.md | Technical architecture, technology decisions, interfaces, deployment and operational design | Pending |
+| [REQUIREMENTS.md](docs/REQUIREMENTS.md) | Product scope, functional and non-functional requirements, acceptance criteria and constraints | Accepted baseline; proposed policy targets remain reviewable |
+| [BUSINESS_LOGIC.md](docs/BUSINESS_LOGIC.md) | Domain rules, entity resolution, lifecycle management, automation and edge cases | Draft prepared for architecture planning |
+| [Architecture.md](docs/Architecture.md) | System design, interfaces and operations | MVP stack selected |
+| [ROADMAP.md](docs/ROADMAP.md) | Development sequence, manual checks and release gates | Phase 1 next |
 | README.md | Project overview and developer entry point | Initial version |
 
 Read the requirements and business logic before making architectural or implementation decisions. Significant changes should be reflected in the relevant authoritative document rather than silently introduced in code.
 
 ## Engineering direction
 
-Django and React are preferred starting points. PostgreSQL, pgvector, Ollama, Redis, Celery, Google Cloud Pub/Sub and Docker are potential architectural components; their use and responsibilities must be justified during architecture design. Databases must run inside containers.
+Develop and deploy on Senyu, with LAN-only client access. The selected stack is Django REST Framework, React with TypeScript and Vite, containerized PostgreSQL for data and background jobs, local Ollama, Gmail with Pub/Sub pull, Web Push with VAPID, Docker Compose and Caddy. Testing is primarily manual. See the [roadmap](docs/ROADMAP.md) for the current sequence and verification steps.
 
 ### Initial deployment environment — Senyu
 
 | Component | Environment |
 | --- | --- |
-| Operating system | Ubuntu Server 24.04 LTS |
+| Operating system | Ubuntu Server 26.04.1 LTS |
 | CPU | Intel Core i5-12400F |
 | RAM | 32 GB |
 | GPU | AMD Radeon RX 7600, 8 GB VRAM |
