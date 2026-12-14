@@ -1,0 +1,57 @@
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Django
+*.log
+db.sqlite3
+media/
+staticfiles/
+
+# Python tooling
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+npm-debug.log*
+
+# IDE
+.idea/
+.vscode/
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# Credentials
+credentials.json
+token.json
+client_secret*.json
+*.pem
+*.key
+secrets/
+
+# Database and backups
+pgdata/
+backups/
+*.sql.gz
+*.dump
+
+# Evaluation outputs
+evaluation/results/*
+!evaluation/results/.gitkeep
