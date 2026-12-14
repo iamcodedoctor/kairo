@@ -1,5 +1,26 @@
 # Kairo development log
 
+## Phase 1 progress
+
+[Phase 1 roadmap and exit criteria](docs/ROADMAP.md#phase-1--build-the-repository-foundation)
+
+**6 of 12 steps complete · 6 remaining** including frontend verification.
+
+| Step | Task | Status |
+|---|---|---|
+| 1.1 | Repository structure | Complete |
+| 1.2 | PostgreSQL with Docker Compose | Complete |
+| 1.3 | Python 3.12 environment with uv | Complete |
+| 1.4 | Django initialization | Complete |
+| 1.5 | Django settings and PostgreSQL integration | Complete |
+| 1.6 | Custom user model and migrations | Complete |
+| **1.7** | **React frontend initialization** | **Next · Verify existing scaffold** |
+| 1.8 | Frontend and backend communication | Pending |
+| 1.9 | Authentication and user isolation | Pending |
+| 1.10 | Background job infrastructure | Pending |
+| 1.11 | Dockerization and operational foundation | Pending |
+| 1.12 | Manual verification and documentation | Pending |
+
 ## 2026-12-14 — Phase 1, backend foundation and frontend scaffold
 
 **Resume on 2026-12-15 at step 1.7.** The React and TypeScript project already exists. Keep npm and the existing package-lock.json for now. Skip Vite scaffolding and dependency selection until the current setup has been checked.

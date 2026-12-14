@@ -46,6 +46,8 @@ Testing is manual-first. Use the scenario IDs below as a checklist and record br
 
 ### Phase 1 — Build the repository foundation
 
+[Track steps 1.1–1.12 in the development log](../PROGRESS.md#phase-1-progress)
+
 - [ ] Separate development and deployment Compose projects, volumes, credentials and hostnames. Start development on loopback. Verify LAN HTTPS and Android trust before device testing. Check Ollama port access before sending private content. Choose an off-host backup destination before live data.
 - [ ] Scaffold the [proposed layout](Architecture.md#2-code-boundaries), version locks, Compose development stack, containerized PostgreSQL, Django migrations, React shell, OpenAPI types and local setup instructions.
 - [ ] Add private account provisioning, login, logout, session protection, preference storage, owner-scoped repositories, database policies and two-user fixtures. Exercise foreign keys and pooled connection reuse.
