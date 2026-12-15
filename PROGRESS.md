@@ -4,7 +4,7 @@
 
 [Phase 1 roadmap and exit criteria](docs/ROADMAP.md#phase-1--build-the-repository-foundation)
 
-**6 of 12 steps complete · 6 remaining** including frontend verification.
+**9 of 12 steps complete · 3 remaining**. Next up is background job infrastructure.
 
 | Step | Task | Status |
 |---|---|---|
@@ -14,16 +14,20 @@
 | 1.4 | Django initialization | Complete |
 | 1.5 | Django settings and PostgreSQL integration | Complete |
 | 1.6 | Custom user model and migrations | Complete |
-| **1.7** | **React frontend initialization** | **Next · Verify existing scaffold** |
-| 1.8 | Frontend and backend communication | Pending |
-| 1.9 | Authentication and user isolation | Pending |
-| 1.10 | Background job infrastructure | Pending |
+| 1.7 | React frontend initialization | Complete |
+| 1.8 | Frontend and backend communication | Complete |
+| 1.9 | Authentication and user isolation | Complete |
+| **1.10** | **Background job infrastructure** | **Next** |
 | 1.11 | Dockerization and operational foundation | Pending |
 | 1.12 | Manual verification and documentation | Pending |
 
+## 2026-12-15 — Frontend and API connected
+
+Developer confirmed manual testing through step 1.8. React Router and TanStack Query now power the application shell. The dashboard calls Django's health endpoint through the Vite proxy. Developer marked step 1.9 complete after Postman session testing. Resume at step 1.10. Confirm two-user isolation and worker recovery during final Phase 1 verification.
+
 ## 2026-12-14 — Phase 1, backend foundation and frontend scaffold
 
-**Resume on 2026-12-15 at step 1.7.** The React and TypeScript project already exists. Keep npm and the existing package-lock.json for now. Skip Vite scaffolding and dependency selection until the current setup has been checked.
+**Previous checkpoint at step 1.7.** The React and TypeScript project already exists. Keep npm and the existing package-lock.json for now. Skip Vite scaffolding and dependency selection until the current setup has been checked.
 
 ### Saved today
 
@@ -33,7 +37,7 @@
 - The developer confirmed Django checks passed, accounts.0001_initial was applied, and the database returned one user with a UUID primary key.
 - React, TypeScript, Vite, React Router and TanStack Query are present. Frontend build and lint results are still unconfirmed.
 
-### Next session
+### Original handoff
 
 1. From the repository root, run the following on Senyu. Use npm ci first if dependencies are missing.
 
