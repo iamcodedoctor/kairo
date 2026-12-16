@@ -1,5 +1,4 @@
-from .base import *  # noqa: F403
-
+from .base import *
 
 DEBUG = False
 
@@ -10,3 +9,6 @@ CSRF_COOKIE_SECURE = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
 
 X_FRAME_OPTIONS = "DENY"
+
+# Only Caddy can reach the stack API. It overwrites this header.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

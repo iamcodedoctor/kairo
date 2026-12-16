@@ -14,12 +14,11 @@ from django.core.asgi import get_asgi_application
 from config.environment import env
 
 os.environ.setdefault(
-    'DJANGO_SETTINGS_MODULE', 
+    "DJANGO_SETTINGS_MODULE",
     env(
         "DJANGO_SETTINGS_MODULE",
         default="config.settings.production",
     ),
-
 )
 
 application = get_asgi_application()
