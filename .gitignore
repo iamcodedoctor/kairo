@@ -55,3 +55,4 @@ backups/
 # Evaluation outputs
 evaluation/results/*
 !evaluation/results/.gitkeep
+!.env.stack.example

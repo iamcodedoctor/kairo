@@ -4,7 +4,7 @@ Private Senyu MVP · Development sequence · 2026-12-14
 
 [Product scope](REQUIREMENTS.md) · [Domain rules](BUSINESS_LOGIC.md) · [Technical design](Architecture.md)
 
-The first release should take a user from Gmail consent to a trustworthy timeline, actionable mobile reminders and recoverable private records. **The release gate covers the whole workflow.** **Phase 0 is complete. Start phase 1 with separate development and deployment configurations on Senyu.** Application implementation is pending.
+The first release should take a user from Gmail consent to a trustworthy timeline, actionable mobile reminders and recoverable private records. **The release gate covers the whole workflow.** **Phase 1 verified with synthetic data. Phase 2 has completed a first live import. Recovery and coverage verification remain open.** See [verification evidence](../PROGRESS.md) and [setup](DEVELOPMENT.md).
 
 Use phases as dependency gates. Each produces a demonstrable result and tests that remain in subsequent runs. The owner implements core logic and approves policy decisions. Codex can support repository work, fixtures, debugging and review. Estimate dates after measuring delivery of the first end-to-end sync slice and confirming available development time.
 
@@ -48,21 +48,29 @@ Testing is manual-first. Use the scenario IDs below as a checklist and record br
 
 [Track steps 1.1–1.12 in the development log](../PROGRESS.md#phase-1-progress)
 
-- [ ] Separate development and deployment Compose projects, volumes, credentials and hostnames. Start development on loopback. Verify LAN HTTPS and Android trust before device testing. Check Ollama port access before sending private content. Choose an off-host backup destination before live data.
-- [ ] Scaffold the [proposed layout](Architecture.md#2-code-boundaries), version locks, Compose development stack, containerized PostgreSQL, Django migrations, React shell, OpenAPI types and local setup instructions.
-- [ ] Add private account provisioning, login, logout, session protection, preference storage, owner-scoped repositories, database policies and two-user fixtures. Exercise foreign keys and pooled connection reuse.
-- [ ] Build job leasing, retry, command receipts, outbox, typed error responses, health checks and redacted metrics. Implement a harmless test command that survives a worker crash.
-- [ ] Provide lightweight local build and migration checks. Add focused automated regressions as needed. Start encrypted backup and isolated restore scripts. Implement account freeze and cleanup primitives before real data.
+- [x] Separate development and deployment Compose projects, volumes, credentials and hostnames. Start development on loopback.
+- [ ] Before device testing verify LAN HTTPS and Android trust. Check Ollama port access before sending private content. Choose an off-host backup destination before live data.
+- [x] Scaffold the [proposed layout](Architecture.md#2-code-boundaries), version locks, Compose development stack, containerized PostgreSQL, Django migrations, React shell, OpenAPI types and local setup instructions.
+- [x] Add private account provisioning, login, logout, session protection, preference storage, owner-scoped repositories, database policies and two-user fixtures. Exercise foreign keys and pooled connection reuse.
+- [x] Build job leasing, retry, command receipts, outbox, typed error responses, health checks and redacted metrics. Implement a harmless test command that survives a worker crash.
+- [x] Provide lightweight local build and migration checks. Add focused automated regressions as needed. Start encrypted backup and isolated restore scripts. Implement account freeze and cleanup primitives before real data.
 
 **Exit.** A clean checkout starts from documented commands. Two users see independent empty dashboards. A repeated command has one effect. A killed worker resumes. No credentials appear in logs or API responses.
 
 ### Phase 2 — Observe Gmail reliably
 
-- [ ] Build fake Gmail and Pub/Sub adapters first. Exercise pagination, duplicate delivery, delayed changes, lost notifications, quota limits, token revocation and expired history.
+The [Google test launch](DEVELOPMENT.md#gmail-integration-test-on-senyu) yielded 14 parsed messages on 2026-12-16. All 14 fetch jobs and both sync jobs succeeded. Verify completeness against known messages and test live Pub/Sub delivery independently.
+
+**Next session · December 17 — AI exploration with the owner.** Use synthetic normalized messages to agree on a local Ollama model, output schema and evaluation examples. Include a quoted rejection and an unrelated newsletter. Keep inference separate from Gmail and production data. Formal Phase 5 evaluation and automation gates still apply.
+
+[Offline demo and checks](DEVELOPMENT.md#phase-2-offline-mailbox) cover simulated listing, history, watch renewal, pull acknowledgment, recovery and normalization. Keep the corresponding live integration items open until verified with an authorized test account.
+
+- [x] Build fake Gmail and Pub/Sub adapters first. Exercise pagination, duplicate delivery, delayed changes, lost notifications, quota limits, token revocation and expired history.
 - [ ] Configure the private Google project, scopes, redirect and Pub/Sub permissions without a separate setup guide. Add consent and OAuth callback, mailbox identity, credential encryption and reconnect. Separate pause ingestion, pause automation, disconnect and sign-out. Display connection health and import controls.
 - [ ] Implement bounded initial listing, watch anchor, per-page checkpoint, durable source work, incremental history, watch renewal, pull acknowledgement, periodic catch-up and manual resync. Test a new message arriving during import.
 - [ ] Add safe MIME normalization, quoted and forwarded attribution, sent/archive handling, unsupported attachment flags, unavailable sources and authorized manual reprocessing. Discard unrelated content. Keep automatic domain writes disabled.
-- [ ] Verify the real integration on an authorized test mailbox after privacy and Google setup checks. Compare known fixture IDs against discovered sources and coverage intervals.
+- [x] Complete first live Gmail authorization, watch registration, import and parsing.
+- [ ] Compare known fixture IDs against discovered sources and coverage intervals. Verify live push delivery, catch-up, revocation and reconnect on an authorized test mailbox.
 
 **Exit.** Interrupt each page and cursor boundary, restart, then expire the cursor. Recover available messages without duplicate work effects. Show unresolved gaps, failed jobs and last success accurately. Revocation blocks further reads. Reconnecting a different mailbox never inherits old progress.
 

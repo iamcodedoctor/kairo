@@ -14,7 +14,7 @@ export default function DashboardPage() {
     <section className="page">
       <header className="page-header">
         <h1>Dashboard</h1>
-        <p>Your recruitment activity at a glance.</p>
+        <p>No applications yet. Your recruitment timeline will appear here.</p>
       </header>
       <section className="card">
         <h2>Backend connection</h2>

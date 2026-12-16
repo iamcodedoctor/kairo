@@ -8,7 +8,7 @@ Rather than requiring users to manually maintain an application tracker, Kairo o
 
 ## Project status
 
-**Phase 0 complete. Next up is the repository foundation.**
+**Phase 1 foundation verified with synthetic data. Simulated Gmail intake is available. The [Google test flow](docs/DEVELOPMENT.md#gmail-integration-test-on-senyu) awaits live consent and verification.**
 
 Kairo is Project 001 in a practical software engineering initiative focused on building, deploying and operating production-quality applications. Its initial release is intended for personal use on **Senyu**, a self-hosted Ubuntu server, with multi-user isolation designed in from the beginning.
 
@@ -112,7 +112,7 @@ These are indicative product milestones; implementation sequencing will be estab
 
 ## Getting started
 
-Repository setup, dependency versions, environment variables, local development commands, testing instructions and deployment procedures will be added after the architecture and repository structure are established.
+See [Running Kairo on Senyu](docs/DEVELOPMENT.md) for setup, verification, workers and isolated backup checks.
 
 Do not commit OAuth credentials, mailbox tokens, private recruitment communications, production secrets or user data. Use privacy-safe fixtures for development and testing.
 
