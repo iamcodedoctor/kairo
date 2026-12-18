@@ -32,6 +32,7 @@ LOCAL_APPS = [
     "kairo.accounts.apps.AccountsConfig",
     "kairo.work.apps.WorkConfig",
     "kairo.mailbox",
+    "kairo.applications",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS

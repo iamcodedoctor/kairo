@@ -27,7 +27,7 @@ stack build migrate api
 stack run --rm --no-deps -T migrate
 stack run --rm --no-deps -T migrate python manage.py makemigrations --check --dry-run
 stack exec -T db createdb -U kairo_admin -O kairo_migrator test_kairo_check
-stack run --rm --no-deps -T migrate python manage.py test kairo.accounts kairo.work kairo.mailbox --keepdb
+stack run --rm --no-deps -T migrate python manage.py test kairo.accounts kairo.applications kairo.work kairo.mailbox kairo.intelligence --keepdb
 stack run --rm --no-deps -T migrate python manage.py shell -c '
 from kairo.accounts.models import User
 for name in ("test_one", "test_two"):

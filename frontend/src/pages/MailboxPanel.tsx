@@ -62,9 +62,18 @@ export default function MailboxPanel({ csrf, owner }: { csrf: string, owner: str
       {change.isError && <p role="alert">{change.error.message}</p>}
       {box && <>
         <strong>{active ? 'Connected' : box.state === 'paused' ? 'Ingestion paused' : 'Reconnect required'}</strong>
-        <p>Last successful sync · {box.last_success ? new Date(box.last_success).toLocaleString() : 'No completed sync yet'}</p>
-        <p>History from {new Date(box.start).toLocaleDateString()} · {box.stage}</p>
+        <p>Last successful discovery · {box.last_success ? new Date(box.last_success).toLocaleString() : 'No completed sync yet'}</p>
+        <p>Import starts {new Date(box.start).toLocaleString()} · {box.stage}</p>
         <p>{box.counts.ready ?? 0} parsed · {box.counts.pending ?? 0} pending · {box.failures} failed jobs</p>
+        <p>{box.counts.unavailable ?? 0} unavailable · {box.counts.unsupported ?? 0} unsupported · {box.counts.unrelated ?? 0} unrelated</p>
+        {box.shadow_enabled && <p role="status">Local AI shadow mode · {box.automation_paused ? 'Paused' : 'Qwen3 8B'} · No application changes</p>}
+        {Object.keys(box.shadow_counts).length > 0 && <details>
+          <summary>Shadow classifications ({Object.values(box.shadow_counts).reduce((sum, n) => sum + n, 0)})</summary>
+          <ul>{Object.entries(box.shadow_counts).sort().map(([label, count]) =>
+            <li key={label}>{label.replaceAll('_', ' ')} · {count}</li>)}</ul>
+        </details>}
+        {box.recovering_history && <p role="status">Gmail history expired. Coverage is incomplete until a full rescan finishes.</p>}
+        {active && box.watch_expires && <p>Gmail watch expires {new Date(box.watch_expires).toLocaleString()}</p>}
         {box.error && <p role="status">Sync status · {box.error.replaceAll('_', ' ')}</p>}
         <div className="mailbox-actions">
           {active && button('sync', 'Sync now')}
@@ -79,7 +88,7 @@ export default function MailboxPanel({ csrf, owner }: { csrf: string, owner: str
       </>}
       {(box === null || box?.state === 'revoked') && <>
         <p>Choose an authorized test mailbox. Kairo reads email including sent and archived messages to discover recruitment activity. It stores message references and processes bodies in memory. Sync continues after sign-out.</p>
-        <p>Kairo cannot send or modify mail. No messages go to an AI model.</p>
+        <p>Kairo cannot send or modify mail. If the launcher uses --shadow, local Qwen3 8B classifies newly parsed subjects and authored text. This includes the initial import. No applications are changed.</p>
         {box === null && <label>Initial history
           <select value={days} onChange={e => setDays(Number(e.target.value))}>
             {[1, 7, 30, 60, 90].map(n => <option key={n} value={n}>{n} {n === 1 ? 'day' : 'days'}</option>)}

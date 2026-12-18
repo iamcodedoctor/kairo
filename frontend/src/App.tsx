@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { LogOut } from 'lucide-react'
 import { RouterProvider } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import './App.css'
@@ -70,9 +71,9 @@ export default function App() {
   return (
     <>
       <div className="account">
-        <span>{user.username}</span>
+        <b aria-hidden="true">{user.username.slice(0,2).toUpperCase()}</b><span>{user.username}</span>
         {error && <span role="alert">{error}</span>}
-        <button disabled={busy} onClick={() => void changeSession()}>Sign out</button>
+        <button aria-label="Sign out" title="Sign out" disabled={busy} onClick={() => void changeSession()}><LogOut size={18}/></button>
       </div>
       <RouterProvider key={user.id} router={router} />
     </>

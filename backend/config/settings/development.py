@@ -22,3 +22,8 @@ LOGGING = {
         "django.server": {"handlers": ["server"], "propagate": False, "level": "INFO"}
     },
 }
+
+MAIL_TEST_OWNER = env("KAIRO_MAIL_TEST_OWNER", default="")
+MAIL_TEST_DIR = ROOT_DIR / "secrets" / "mailbox-test"
+EVAL_OWNER = env("KAIRO_EVAL_OWNER", default="")
+SHADOW_OWNER = env("KAIRO_SHADOW_OWNER", default="")

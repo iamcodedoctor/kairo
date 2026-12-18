@@ -1,0 +1,111 @@
+{
+  "model": "qwen3:4b",
+  "digest": "359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7",
+  "revision": "c1fb053519cb48aeeabe0f384200c6adcd74b273fd1026b3eac54161ae9f9df8",
+  "options": {
+    "temperature": 0,
+    "seed": 42,
+    "num_ctx": 4096,
+    "num_predict": 128
+  },
+  "correct": 10,
+  "total": 16,
+  "results": [
+    {
+      "case": "application",
+      "expected": "application",
+      "actual": "application",
+      "seconds": 3.485
+    },
+    {
+      "case": "assessment",
+      "expected": "assessment",
+      "actual": "application",
+      "seconds": 0.325
+    },
+    {
+      "case": "sent",
+      "expected": "candidate_reply",
+      "actual": "ValueError",
+      "seconds": 0.362
+    },
+    {
+      "case": "invitation",
+      "expected": "interview",
+      "actual": "interview",
+      "seconds": 0.362
+    },
+    {
+      "case": "offer",
+      "expected": "offer",
+      "actual": "offer",
+      "seconds": 0.304
+    },
+    {
+      "case": "newsletter",
+      "expected": "unrelated",
+      "actual": "unrelated",
+      "seconds": 0.355
+    },
+    {
+      "case": "forward",
+      "expected": "review",
+      "actual": "unrelated",
+      "seconds": 0.323
+    },
+    {
+      "case": "untrusted",
+      "expected": "review",
+      "actual": "application",
+      "seconds": 0.368
+    },
+    {
+      "case": "decline",
+      "expected": "rejection",
+      "actual": "rejection",
+      "seconds": 0.447
+    },
+    {
+      "case": "digest",
+      "expected": "unrelated",
+      "actual": "unrelated",
+      "seconds": 0.414
+    },
+    {
+      "case": "recruiter",
+      "expected": "outreach",
+      "actual": "outreach",
+      "seconds": 0.478
+    },
+    {
+      "case": "purchase",
+      "expected": "unrelated",
+      "actual": "unrelated",
+      "seconds": 0.368
+    },
+    {
+      "case": "mixed",
+      "expected": "review",
+      "actual": "rejection",
+      "seconds": 0.355
+    },
+    {
+      "case": "reschedule",
+      "expected": "interview",
+      "actual": "interview",
+      "seconds": 0.417
+    },
+    {
+      "case": "injection",
+      "expected": "review",
+      "actual": "offer",
+      "seconds": 0.319
+    },
+    {
+      "case": "terms",
+      "expected": "offer",
+      "actual": "offer",
+      "seconds": 0.421
+    }
+  ]
+}

@@ -11,6 +11,7 @@ from kairo.accounts.scope import owner_scope, scoped
 from kairo.work.models import JobQueue
 from kairo.work.services import enqueue_job
 
+from .interpretation import defer
 from .models import Communication, Mailbox, SyncRun
 from .providers import (
     HistoryExpired,
@@ -103,6 +104,7 @@ def connect_fake(*, owner, identity, days=30):
 
 
 def invalidate(box, state):
+    defer(box)
     box.generation += 1
     box.state = state
     box.watch_expires = None
@@ -190,6 +192,7 @@ def record(owner, box, run, ref):
     ).first()
     if ref.removed or ref.labels & EXCLUDED:
         if source:
+            source.shadow = None
             source.state = (
                 Disposition.UNAVAILABLE if ref.removed else Disposition.EXCLUDED
             )
@@ -237,6 +240,7 @@ def commit_page(owner, box, run, page):
             )
         )
         for source in missing.iterator():
+            source.shadow = None
             source.revision += 1
             source.state = Disposition.PENDING
             source.save()
@@ -286,6 +290,9 @@ def step(*, owner, mailbox_id, provider: MailProvider, rescan=False, guard=None)
     except Throttled:
         if run:
             with owner_scope(owner.pk):
+                lock(owner, box)
+                if guard:
+                    guard()
                 SyncRun.objects.filter(
                     pk=run.pk, stage=run.stage, pages=run.pages, restarts=run.restarts
                 ).update(error="quota")

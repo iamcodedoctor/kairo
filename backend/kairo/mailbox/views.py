@@ -19,7 +19,7 @@ from kairo.accounts.models import User
 from kairo.accounts.scope import owner_scope
 from kairo.work.models import Job, JobStatus
 
-from . import google
+from . import google, interpretation
 from .models import Communication, Credential, Mailbox, SyncRun
 from .providers import Revoked, Throttled
 from .scheduling import schedule
@@ -133,6 +133,12 @@ def resume(owner, box):
 class Callback(APIView):
     @extend_schema(exclude=True)
     def get(self, request):
+        if request.GET.get("state", "").startswith("sender-") and getattr(
+            settings, "MAIL_TEST_OWNER", ""
+        ):
+            from .mailbox_test.views import callback
+
+            return callback(request)
         consent = request.session.pop("gmail_consent", None)
         result = "failed"
         if (
@@ -179,8 +185,11 @@ class StatusSerializer(serializers.Serializer):
     watch_expires = serializers.DateTimeField(allow_null=True)
     stage = serializers.CharField()
     error = serializers.CharField()
+    recovering_history = serializers.BooleanField()
     counts = serializers.DictField(child=serializers.IntegerField())
     failures = serializers.IntegerField()
+    shadow_enabled = serializers.BooleanField()
+    shadow_counts = serializers.DictField(child=serializers.IntegerField())
 
 
 class ControlSerializer(serializers.Serializer):
@@ -227,6 +236,13 @@ class MailboxView(APIView):
                 .values_list("state")
                 .annotate(total=Count("id"))
             )
+            shadow_counts = dict(
+                Communication.objects.filter(
+                    mailbox=box, state=Communication.State.READY, shadow__state="done"
+                )
+                .values_list("shadow__label")
+                .annotate(total=Count("id"))
+            )
             failures = Job.objects.filter(
                 owner=request.user,
                 payload__mailbox=str(box.pk),
@@ -246,8 +262,11 @@ class MailboxView(APIView):
                     if run
                     else "queued",
                     "error": run.error if run else "",
+                    "recovering_history": bool(box.last_success and not box.cursor),
                     "counts": counts,
                     "failures": failures,
+                    "shadow_enabled": interpretation.enabled(request.user),
+                    "shadow_counts": shadow_counts,
                 }
             )
 
@@ -285,6 +304,10 @@ class MailboxView(APIView):
             elif action in ("pause_automation", "resume_automation"):
                 box.automation_paused = action == "pause_automation"
                 box.save(update_fields=["automation_paused"])
+                if box.automation_paused:
+                    interpretation.defer(box)
+                elif box.state == State.ACTIVE:
+                    interpretation.resume_deferred(owner, box)
             else:
                 return Response({"code": "invalid_state"}, status=409)
         if action == "disconnect" and (not data or not revoke(data)):

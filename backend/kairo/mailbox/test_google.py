@@ -19,6 +19,7 @@ from . import google
 from .management.commands.runsubscriber import Pull, route
 from .models import Communication, Credential, Mailbox
 from .providers import HistoryExpired, Revoked, Throttled
+from .sync import step
 from .views import save_connection
 
 
@@ -188,6 +189,35 @@ class GoogleTests(TransactionTestCase):
             self.assertGreater(
                 Mailbox.objects.get().dirty, Mailbox.objects.get().synced
             )
+
+    def test_history_gap_visible_until_rescan_completes(self):
+        save_connection(self.owner, self.identity, 7, self.tokens)
+        with owner_scope(self.owner.pk):
+            box = Mailbox.objects.get()
+
+        provider = Mock(identity=self.identity)
+        provider.watch.return_value = google.Watch("11", timezone.now())
+        provider.listing.return_value = google.Page(())
+        provider.history.side_effect = [
+            google.Page((), cursor="12"),
+            HistoryExpired(),
+            google.Page((), cursor="14"),
+        ]
+
+        def advance():
+            step(owner=self.owner, mailbox_id=box.pk, provider=provider)
+            return self.client.get(self.local).json()
+
+        self.assertFalse(advance()["recovering_history"])
+        advance()
+        last = advance()["last_success"]
+        self.assertIsNotNone(last)
+        advance()
+        for _ in range(3):
+            status = advance()
+            self.assertTrue(status["recovering_history"])
+            self.assertEqual(status["last_success"], last)
+        self.assertFalse(advance()["recovering_history"])
 
     def test_refresh_and_revoke(self):
         save_connection(self.owner, self.identity, 7, dict(self.tokens, expires=0))

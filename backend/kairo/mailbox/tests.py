@@ -21,7 +21,7 @@ from .parsing import MAX_BYTES, Unsupported, normalize
 from .processing import reprocess
 from .providers import Reference, Revoked, Throttled
 from .scheduling import schedule
-from .sync import Inactive, connect_fake, receive, step, suspend
+from .sync import Inactive, commit_page, connect_fake, receive, step, suspend
 
 
 class MimeTests(SimpleTestCase):
@@ -79,6 +79,106 @@ class SyncTests(TransactionTestCase):
             message("Invitation", "Hello").as_bytes(),
             notify=notify,
         )
+
+    def test_restart_after_each_listing_and_history_page(self):
+        self.advance()
+        for name in range(7):
+            self.add(f"arrival-{name}", notify=False)
+
+        def interrupted(*args):
+            commit_page(*args)
+            raise RuntimeError("Stopped before transaction commit")
+
+        for page in range(7):  # Four listing pages, then three history pages.
+            with owner_scope(self.owner.pk):
+                checkpoint = SyncRun.objects.values().get()
+                jobs = Job.objects.count()
+            with (
+                patch("kairo.mailbox.sync.commit_page", side_effect=interrupted),
+                self.assertRaises(RuntimeError),
+            ):
+                self.advance()
+            with owner_scope(self.owner.pk):
+                self.assertEqual(SyncRun.objects.values().get(), checkpoint)
+                self.assertFalse(Mailbox.objects.get().cursor)
+                self.assertEqual(Job.objects.count(), jobs)
+                self.assertEqual(Communication.objects.count(), jobs)
+            self.assertEqual(self.advance(), page == 6)
+
+        self.add("missed", notify=False)
+        self.provider.oldest = len(self.provider.changes)
+        self.drain()
+        with owner_scope(self.owner.pk):
+            self.assertEqual(Mailbox.objects.get().cursor, "19")
+            self.assertEqual(Communication.objects.count(), 16)
+            self.assertEqual(Job.objects.count(), 16)
+
+    def test_coverage_reports_gaps_without_printing_ids(self):
+        def check(sample):
+            with patch("sys.stdin", StringIO(sample)):
+                call_command("mailbox_coverage", owner=self.owner.pk, stdout=output)
+
+        output = StringIO()
+        with self.assertRaisesRegex(CommandError, "at least one"):
+            check("")
+        with self.assertRaisesRegex(CommandError, "Repeated"):
+            check("sent\nsent")
+        with self.assertRaisesRegex(CommandError, "discovery"):
+            check("sent")
+        self.drain()
+        with owner_scope(self.owner.pk):
+            Communication.objects.filter(message_id="sent").update(state="ready")
+            Communication.objects.create(
+                owner=self.owner,
+                mailbox=self.box,
+                message_id="newer",
+                received_at=timezone.now(),
+                state="ready",
+            )
+        with self.assertRaisesRegex(CommandError, "incomplete"):
+            check("sent\nprivate-id\nnewer\napplication")
+        report = output.getvalue()
+        self.assertIn("Line 2: missing", report)
+        self.assertIn("Line 3: outside window", report)
+        self.assertIn("Line 4: pending", report)
+        self.assertIn("1/4 parsed", report)
+        self.assertNotIn("private-id", report)
+        self.assertNotIn("sent", report)
+        check("sent")
+        suspend(**self.args, disconnect=True)
+        connect_fake(owner=self.owner, identity="fake:other")
+        with self.assertRaisesRegex(CommandError, "discovery"):
+            check("sent")
+
+    def test_expired_sync_cannot_record_quota(self):
+        schedule(owner=self.owner)
+        self.advance()
+        self.assert_stale_error_ignored("listing", Throttled(60))
+
+    def test_expired_fetch_cannot_revoke_connection(self):
+        self.advance()
+        self.advance()
+        self.assert_stale_error_ignored("fetch", Revoked())
+
+    def assert_stale_error_ignored(self, method, error):
+        job = claim_job(owner=self.owner, queue=JobQueue.SYNC)
+
+        def expire(*args):
+            with owner_scope(self.owner.pk):
+                Job.objects.filter(pk=job.pk).update(
+                    lease_expires_at=timezone.now() - timedelta(seconds=1)
+                )
+            raise error
+
+        with (
+            patch("kairo.mailbox.processing.fixtures", return_value=self.provider),
+            patch.object(self.provider, method, side_effect=expire),
+            self.assertRaises(JobLeaseLostError),
+        ):
+            execute_job(job)
+        with owner_scope(self.owner.pk):
+            self.assertEqual(Mailbox.objects.get().state, "active")
+            self.assertFalse(SyncRun.objects.get().error)
 
     def test_atomic_restart_and_arrival(self):
         self.advance()

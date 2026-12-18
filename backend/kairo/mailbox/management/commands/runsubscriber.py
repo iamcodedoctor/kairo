@@ -98,6 +98,13 @@ class Command(BaseCommand):
                 self.stderr.write("Subscriber unavailable. Retrying.")
                 time.sleep(exc.seconds if isinstance(exc, Throttled) else 10)
                 continue
+            if routed and getattr(settings, "MAIL_TEST_OWNER", ""):
+                from ...mailbox_test.batch import batch
+
+                with batch() as state:
+                    if state["status"] != "idle":
+                        state["acknowledged"] = state.get("acknowledged", 0) + 1
+                        state["last_ack"] = time.time()
             if options["once"]:
                 return
             if not routed:

@@ -4,6 +4,7 @@ from kairo.accounts.scope import scoped
 from kairo.work.models import Job, JobQueue, JobStatus
 from kairo.work.services import enqueue_job
 
+from .interpretation import resume_deferred
 from .models import Mailbox
 from .sync import lock, needs_sync
 
@@ -14,6 +15,7 @@ def schedule(*, owner, force=False):
     if not box:
         return None
     box = lock(owner, box)
+    resume_deferred(owner, box)
     if force:
         box.dirty += 1
         box.save()

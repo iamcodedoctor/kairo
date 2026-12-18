@@ -3,6 +3,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 from types import MappingProxyType
 
+from kairo.mailbox.interpretation import JOB_TYPE as INTERPRET
 from kairo.mailbox.processing import execute as execute_mailbox
 
 from .handlers import JobContext, handle_maintenance_test
@@ -29,6 +30,9 @@ class HandlerRegistration:
 
 HANDLERS: Mapping[str, HandlerRegistration] = MappingProxyType(
     {
+        INTERPRET: HandlerRegistration(
+            queue=JobQueue.INTERPRETATION, handler=execute_mailbox
+        ),
         "mailbox.fetch": HandlerRegistration(
             queue=JobQueue.SYNC, handler=execute_mailbox
         ),

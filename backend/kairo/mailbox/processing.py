@@ -4,10 +4,12 @@ from django.db.models.functions import Now
 
 from kairo.accounts.models import User
 from kairo.accounts.scope import owner_scope, scoped
+from kairo.intelligence.shadow import interpret
 from kairo.work.models import Job, JobStatus
 from kairo.work.recovery import RetryLater
 from kairo.work.services import JobLeaseLostError
 
+from . import interpretation
 from .fakes import fixtures
 from .google import Gmail
 from .models import Communication, Mailbox
@@ -55,6 +57,38 @@ def process(context, owner, box, provider):
         ).first()
     if not source:
         return
+    try:
+        result, normalized, _ = read_source(provider, source)
+    except Revoked:
+        with owner_scope(owner.pk):
+            current = lock(owner, box)
+            verify_claim(context, locked=True)
+            invalidate(current, Mailbox.State.REVOKED)
+        return
+    with owner_scope(owner.pk):
+        current = lock(owner, box)
+        verify_claim(context, locked=True)
+        changed = Communication.objects.filter(
+            pk=source.pk,
+            owner=owner,
+            mailbox=box,
+            revision=source.revision,
+            state=Disposition.PENDING,
+        ).update(
+            state=result,
+            shadow=None,
+            has_calendar=bool(normalized and normalized.calendar),
+            unsupported_attachment=bool(
+                normalized and normalized.unsupported_attachment
+            ),
+        )
+
+        if changed and result == Disposition.READY:
+            interpretation.queue(owner, current, source)
+
+
+def read_source(provider, source):
+    ref = None
     normalized = None
     try:
         ref, raw = provider.fetch(source.message_id)
@@ -73,26 +107,53 @@ def process(context, owner, box, provider):
         result = Disposition.UNAVAILABLE
     except Unsupported:
         result = Disposition.UNSUPPORTED
+    return result, normalized, ref
+
+
+def shadow_source(context, owner, box):
+    current = lock(owner, box)
+    verify_claim(context, locked=True)
+    if current.automation_paused or not interpretation.enabled(owner):
+        raise Inactive
+    source = Communication.objects.filter(
+        owner=owner,
+        mailbox=current,
+        pk=context.payload["source"],
+        revision=context.payload["revision"],
+        state=Disposition.READY,
+        shadow__state="pending",
+        shadow__ticket=context.payload["ticket"],
+    ).first()
+    if not source:
+        raise Inactive
+    return current, source
+
+
+def process_shadow(context, owner, box, provider):
+    if provider.identity != box.identity:
+        raise Inactive
+    with owner_scope(owner.pk):
+        _, source = shadow_source(context, owner, box)
+    try:
+        result, mail, ref = read_source(provider, source)
     except Revoked:
         with owner_scope(owner.pk):
-            invalidate(lock(owner, box), Mailbox.State.REVOKED)
+            current, _ = shadow_source(context, owner, box)
+            invalidate(current, Mailbox.State.REVOKED)
         return
+    if result == Disposition.READY:
+        with owner_scope(owner.pk):
+            shadow_source(context, owner, box)
+        prediction = interpret(mail, sent="SENT" in ref.labels)
     with owner_scope(owner.pk):
-        lock(owner, box)
-        verify_claim(context, locked=True)
-        Communication.objects.filter(
-            pk=source.pk,
-            owner=owner,
-            mailbox=box,
-            revision=source.revision,
-            state=Disposition.PENDING,
-        ).update(
-            state=result,
-            has_calendar=bool(normalized and normalized.calendar),
-            unsupported_attachment=bool(
-                normalized and normalized.unsupported_attachment
-            ),
-        )
+        _, source = shadow_source(context, owner, box)
+        if result == Disposition.READY:
+            source.shadow = {"state": "done", **prediction}
+            source.save(update_fields=["shadow"])
+        else:
+            source.shadow = None
+            source.state = result
+            source.save(update_fields=["state", "shadow"])
 
 
 @scoped()
@@ -104,6 +165,7 @@ def reprocess(*, owner, mailbox_id, source_id):
     if source.state == Disposition.EXCLUDED:
         raise ValueError("Excluded source")
     source.state = Disposition.PENDING
+    source.shadow = None
     source.revision += 1
     source.save()
     queue_source(owner, box, source)
@@ -123,7 +185,9 @@ def execute(context, provider=None):
                 provider = fixtures(box.created_at)
             else:
                 raise ValueError("No provider configured")
-        if context.job_type == "mailbox.fetch":
+        if context.job_type == interpretation.JOB_TYPE:
+            process_shadow(context, owner, box, provider)
+        elif context.job_type == "mailbox.fetch":
             process(context, owner, box, provider)
         else:
             for _ in range(100):

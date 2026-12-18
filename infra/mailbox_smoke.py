@@ -1,5 +1,8 @@
 """Offline end-to-end check under the isolated stack's non-owner application role."""
 
+from io import StringIO
+from unittest.mock import patch
+
 from django.conf import settings
 from django.core.management import call_command
 
@@ -20,6 +23,9 @@ for _ in range(9):
 call_command("mailbox_demo", "sync", *args)
 call_command("runworker", "--queue", "sync", "--once", *args)
 call_command("mailbox_demo", "status", *args)
+sample = "application\nassessment\nsent\ninvitation\noffer\nnewsletter\nforward\nuntrusted"
+with patch("sys.stdin", StringIO(sample)):
+    call_command("mailbox_coverage", *args)
 with owner_scope(user.pk):
     assert Mailbox.objects.get().last_success
     assert Communication.objects.filter(state="ready").count() == 7

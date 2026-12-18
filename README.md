@@ -8,11 +8,23 @@ Rather than requiring users to manually maintain an application tracker, Kairo o
 
 ## Project status
 
-**Phase 1 foundation verified with synthetic data. Simulated Gmail intake is available. The [Google test flow](docs/DEVELOPMENT.md#gmail-integration-test-on-senyu) awaits live consent and verification.**
+**Phase 1 foundation verified with synthetic data. Phase 2 is in progress. The first [Gmail import](docs/DEVELOPMENT.md#gmail-integration-test-on-senyu) parsed 14 messages. A subsequent [live test](PROGRESS.md) verified 100 synthetic messages and Pub/Sub acknowledgments. Disruptive recovery tests remain open.**
 
 Kairo is Project 001 in a practical software engineering initiative focused on building, deploying and operating production-quality applications. Its initial release is intended for personal use on **Senyu**, a self-hosted Ubuntu server, with multi-user isolation designed in from the beginning.
 
 The product requirements have been accepted by the project owner; the domain specification has been prepared for architecture planning. The features described below represent intended scope, not implemented functionality.
+
+## AI evaluation and model choice
+
+**Qwen3 8B with prompt v2 and two rules is the development baseline.** The team used 150 synthetic emails to compare models, 75 to select a configuration and 75 for a final check. The selected configuration matched 63 of 75 test labels with a verifiable quote (84%). Median inference took 0.88 seconds on Senyu. Two messages covering multiple roles were reduced to a single offer. Automated recruitment updates remain disabled.
+
+See [how we evaluated and chose the baseline](docs/evaluations/README.md), [the dashboard and reproduction steps](docs/evaluations/MAILBOX.md) and [saved scores, prompts and confusion matrices](docs/evaluations/mailbox-v1.json). Reading these files requires no inference.
+
+## Application tracker
+
+[Desktop preview](docs/images/overview.png) · [Mobile preview](docs/images/overview-mobile.png) · [Launch instructions](docs/DEVELOPMENT.md#application-tracker)
+
+The Phase 3 tracker supports manual application entry, notes, stage changes, edit history, review, archive and restore. In development, the owner of the synthetic benchmark can explore the 300 messages separately from personal applications. A preview corresponds to one message. Cross-message matching, automatic Gmail interpretation and retrieval-augmented generation remain future work.
 
 ## Core capabilities
 

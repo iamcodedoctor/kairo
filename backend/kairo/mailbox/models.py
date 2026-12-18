@@ -96,6 +96,7 @@ class Communication(Owned):
     revision = models.PositiveBigIntegerField(default=1)
     state = models.CharField(max_length=16, choices=State, default=State.PENDING)
     sent = models.BooleanField(default=False)
+    shadow = models.JSONField(null=True, editable=False)
     has_calendar = models.BooleanField(default=False)
     unsupported_attachment = models.BooleanField(default=False)
 

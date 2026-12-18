@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom"
 import MailboxPanel from "./MailboxPanel"
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiGet } from '../lib/api'
@@ -32,6 +33,8 @@ export default function SettingsPage() {
   return (
     <section className="page">
       <h1>Settings</h1>
+      {import.meta.env.VITE_EVALUATION === "1" && <Link to="/evaluation">AI evaluation →</Link>}
+      {import.meta.env.VITE_MAIL_TEST === '1' && <Link to="/mailbox-test">Mailbox test →</Link>}
       {settings.isPending && <p>Loading preferences…</p>}
       {settings.isError && <p role="alert">Could not load preferences.</p>}
       {settings.data && <form className="card" onSubmit={event => {

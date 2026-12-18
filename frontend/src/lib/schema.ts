@@ -4,6 +4,38 @@
  */
 
 export interface paths {
+    "/api/v1/applications/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["applications_retrieve"];
+        put?: never;
+        post: operations["applications_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/applications/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["applications_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health/": {
         parameters: {
             query?: never;
@@ -178,12 +210,47 @@ export interface components {
          * @enum {string}
          */
         ActionEnum: "sync" | "pause" | "resume" | "disconnect" | "pause_automation" | "resume_automation";
+        Change: {
+            company: string;
+            role: string;
+            stage: components["schemas"]["StageEnum"];
+            /** Format: date */
+            applied: string | null;
+            notes: string;
+            archived: boolean;
+            version: number;
+        };
+        Collection: {
+            stages: string[];
+            demo_available: boolean;
+            records: components["schemas"]["Record"][];
+        };
         ConnectInput: {
             /** @default 30 */
             days: number;
         };
         Control: {
             action: components["schemas"]["ActionEnum"];
+        };
+        Create: {
+            company: string;
+            role: string;
+            stage: components["schemas"]["StageEnum"];
+            /** Format: date */
+            applied: string | null;
+            notes: string;
+            archived: boolean;
+            demo: boolean;
+        };
+        Entry: {
+            /** Format: date-time */
+            at: string;
+            text: string;
+        };
+        Evidence: {
+            subject: string;
+            body: string;
+            expected: string;
         };
         Health: {
             status: string;
@@ -220,11 +287,45 @@ export interface components {
         Preference: {
             time_zone: string;
         };
+        Record: {
+            company: string;
+            role: string;
+            stage: components["schemas"]["StageEnum"];
+            /** Format: date */
+            applied: string | null;
+            notes: string;
+            archived: boolean;
+            version: number;
+            /** Format: uuid */
+            id: string;
+            demo: boolean;
+            /** Format: date-time */
+            updated: string | null;
+            history: components["schemas"]["Entry"][];
+            evidence: components["schemas"]["Evidence"] | null;
+        };
         Session: {
             authenticated: boolean;
             user: components["schemas"]["User"] | null;
             csrfToken: string;
         };
+        /**
+         * @description * `Applied` - Applied
+         *     * `Acknowledged` - Acknowledged
+         *     * `Shortlisted` - Shortlisted
+         *     * `Assessment` - Assessment
+         *     * `Interview` - Interview
+         *     * `HR Discussion` - HR Discussion
+         *     * `Negotiation` - Negotiation
+         *     * `Offer Received` - Offer Received
+         *     * `Hired` - Hired
+         *     * `Rejected` - Rejected
+         *     * `Withdrawn` - Withdrawn
+         *     * `Closed` - Closed
+         *     * `Review` - Review
+         * @enum {string}
+         */
+        StageEnum: "Applied" | "Acknowledged" | "Shortlisted" | "Assessment" | "Interview" | "HR Discussion" | "Negotiation" | "Offer Received" | "Hired" | "Rejected" | "Withdrawn" | "Closed" | "Review";
         Status: {
             state: string;
             automation_paused: boolean;
@@ -236,10 +337,15 @@ export interface components {
             watch_expires: string | null;
             stage: string;
             error: string;
+            recovering_history: boolean;
             counts: {
                 [key: string]: number;
             };
             failures: number;
+            shadow_enabled: boolean;
+            shadow_counts: {
+                [key: string]: number;
+            };
         };
         /**
          * @description * `pending` - Pending
@@ -276,6 +382,77 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    applications_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Collection"];
+                };
+            };
+        };
+    };
+    applications_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Create"];
+                "application/x-www-form-urlencoded": components["schemas"]["Create"];
+                "multipart/form-data": components["schemas"]["Create"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Record"];
+                };
+            };
+        };
+    };
+    applications_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Change"];
+                "application/x-www-form-urlencoded": components["schemas"]["Change"];
+                "multipart/form-data": components["schemas"]["Change"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Record"];
+                };
+            };
+        };
+    };
     health_retrieve: {
         parameters: {
             query?: never;
