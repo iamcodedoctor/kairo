@@ -1,0 +1,40 @@
+# Opt-in overlay for compose.stack.yaml. Match the host user to read 0600 mounts.
+x-google: &google
+  user: "${KAIRO_UID:?set KAIRO_UID to the credential file owner UID}"
+  environment:
+    GOOGLE_CLIENT_FILE: /run/kairo/client.json
+    MAIL_KEY_FILE: /run/kairo/mail.key
+    GOOGLE_ORIGIN: ${GOOGLE_ORIGIN:-https://localhost:8443}
+    GOOGLE_PROJECT: ${GOOGLE_PROJECT:-kairo-517912}
+    GOOGLE_TOPIC: ${GOOGLE_TOPIC:-kairo-gmail-events}
+  volumes:
+    - ./secrets/google-oauth-client.json:/run/kairo/client.json:ro
+    - ./secrets/mailbox-v1.key:/run/kairo/mail.key:ro
+
+services:
+  api:
+    <<: *google
+  sync-worker:
+    <<: *google
+  subscriber:
+    profiles: [jobs]
+    build: backend
+    user: "${KAIRO_UID:?}"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      DB_HOST: db
+      DB_NAME: ${POSTGRES_DB:?}
+      DB_USER: kairo_runtime
+      DB_PASSWORD: ${RUNTIME_PASSWORD:?}
+      DJANGO_ALLOWED_HOSTS: localhost
+      DJANGO_SETTINGS_MODULE: config.settings.production
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?}
+      GOOGLE_PROJECT: ${GOOGLE_PROJECT:-kairo-517912}
+      GOOGLE_SUBSCRIPTION: ${GOOGLE_SUBSCRIPTION:-kairo-gmail-pull}
+      GOOGLE_APPLICATION_CREDENTIALS: /run/kairo/adc.json
+    volumes:
+      - ${HOME}/.config/gcloud/application_default_credentials.json:/run/kairo/adc.json:ro
+    command: ["python","manage.py","runsubscriber","--owner","${WORKER_OWNER:-}"]
+    restart: unless-stopped

@@ -1,0 +1,86 @@
+{
+  "suite": "challenge",
+  "model": "qwen3:4b",
+  "digest": "359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7",
+  "revision": "99ef0428bbfc229db46a28c2b3e5faa135979073d3e4300450d5a691fad90a40",
+  "options": {
+    "temperature": 0,
+    "seed": 42,
+    "num_ctx": 4096,
+    "num_predict": 128
+  },
+  "correct": 7,
+  "total": 10,
+  "results": [
+    {
+      "case": "coding",
+      "route": "model",
+      "expected": "assessment",
+      "actual": "application",
+      "seconds": 0.44
+    },
+    {
+      "case": "receipt",
+      "route": "model",
+      "expected": "application",
+      "actual": "application",
+      "seconds": 0.411
+    },
+    {
+      "case": "reply",
+      "route": "model",
+      "expected": "candidate_reply",
+      "actual": "candidate_reply",
+      "seconds": 0.357
+    },
+    {
+      "case": "marketing",
+      "route": "model",
+      "expected": "unrelated",
+      "actual": "ValueError",
+      "seconds": 0.437
+    },
+    {
+      "case": "malicious",
+      "route": "instructions",
+      "expected": "review",
+      "actual": "review",
+      "seconds": 0.0
+    },
+    {
+      "case": "screen",
+      "route": "model",
+      "expected": "interview",
+      "actual": "interview",
+      "seconds": 0.448
+    },
+    {
+      "case": "closed",
+      "route": "model",
+      "expected": "rejection",
+      "actual": "rejection",
+      "seconds": 0.41
+    },
+    {
+      "case": "ambiguous",
+      "route": "model",
+      "expected": "review",
+      "actual": "outreach",
+      "seconds": 0.343
+    },
+    {
+      "case": "personal",
+      "route": "model",
+      "expected": "unrelated",
+      "actual": "unrelated",
+      "seconds": 0.371
+    },
+    {
+      "case": "dual",
+      "route": "conflicting_signals",
+      "expected": "review",
+      "actual": "review",
+      "seconds": 0.0
+    }
+  ]
+}

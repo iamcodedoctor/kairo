@@ -1,10 +1,99 @@
 # Kairo development log
 
+## 2026-12-18 · End-of-day handoff
+
+**Next task — structured extraction and Gmail references.** Start with one synthetic interview invitation. Extract the employer, role, application ID when present and proposed stage. Link the event to its original Gmail message and verify each extracted fact against the source. Test missing fields and multiple roles before connecting extraction to tracker writes.
+
+### Current state
+
+- **Gmail** — Verified delivery and ingestion for the first 100 generated emails. The evaluation dataset grew to 300 synthetic messages. Remaining live Gmail checks are deferred to [Phase 8](docs/ROADMAP.md#phase-8--qualify-and-operate-the-private-release).
+- **Local AI** — Qwen3 8B with prompt v2 and rules scored 63/75 (84%) on the frozen test split. Reuse the [saved evaluation](docs/evaluations/README.md). Two multi-role messages were misclassified as single offers, a regression case for extraction and matching.
+- **Tracker** — Manual tracking and the UI are available. The separate interpretation worker can classify newly parsed messages in opt-in shadow mode. All 65 automated tests passed. Live inference is off. The full Gmail-to-model path still needs verification on the dedicated test mailbox.
+
+### Owner decision · Autonomous tracking
+
+Routine application creation and stage changes should happen automatically without per-email approval. Each timeline event should link back to the original email. When evidence conflicts, leave the message unassigned for optional review and continue processing other mail. Manual corrections take precedence on replay and inform future matching.
+
+### After structured extraction
+
+1. Retrieve candidate applications across the same or different Gmail threads using application IDs, employer, role and timing. Test concurrent roles at one company and a recruiter switching threads.
+2. Compare structured retrieval with no context on synthetic histories before trying embeddings. Measure missed matches and false merges. Reuse the shared classifier and keep prompts and models interchangeable for future evaluations.
+3. Validate automatic creation and stage updates against synthetic scenarios. Confirm that replaying an email cannot duplicate an event or overwrite a correction.
+4. Surface the evidence timeline, reassignment, merge, split and undo in the UI. Verify dashboard and reminder updates end to end.
+
+RAG and automatic tracker writes are still pending. Keep personal mailbox testing on hold until the remaining checks pass.
+
+## Opt-in Gmail shadow classification
+
+Applied mailbox.0004_shadow to development. [Shadow mode](docs/DEVELOPMENT.md#optional-gmail-shadow-mode) uses the shared Qwen3 8B v2 classifier in the interpretation queue. Settings shows aggregate labels. The local model identified a synthetic interview invitation with exact evidence positions. All 65 automated tests passed. The prompts, options and schema match the frozen benchmark. Live inference remains off and end-to-end Gmail verification is pending.
+
+## Phase 3 · Application tracker
+
+[Tracker instructions](docs/DEVELOPMENT.md#application-tracker) · [Desktop](docs/images/overview.png) · [Mobile](docs/images/overview-mobile.png)
+
+Applied applications.0001 and 0002 to development. Added manual records with owner policies and version checks, dashboard, searchable list, board, review, edit history and archive. The development preview uses 200 application-like samples and 100 review messages. No automatic writes from Gmail. Browser checks used real synthetic previews with mocked API responses at 390 and 1366 pixels. Backend tests cover owner isolation, conflict handling and demo overrides.
+
+## Local AI evaluation on 300 synthetic messages
+
+- [Dashboard and benchmark](docs/evaluations/MAILBOX.md) implemented. Run `./infra/eval-dev.sh` with the dataset owner. All 54 regression tests passed. Mocked browser checks covered mobile and desktop results, split selection, submission and export.
+- Completed three development comparisons, six Qwen validation configurations and one final model run. Qwen3 8B v2 with rules scored 63/75 on the frozen test split. Two multi-role emails were classified as a single offer. Keep automation off. Labels are provisional. Only two unrelated examples and one assessment limit generalization.
+- Next review the labels independently, expand rare and negative classes, then evaluate role-specific outcomes on fresh data. Retain the frozen split for regression. Continue to defer disruptive Gmail tests to Phase 8.
+
+## 2026-12-18 · Live mailbox test completed
+
+The owner started the [simulator](docs/DEVELOPMENT.md#mailbox-test-sender-on-senyu). The worker generated 100 distinct bodies and removed its temporary sender token on completion. Live checks used read-only Gmail queries and owner-scoped database reads. No service shutdown was requested.
+
+- By 09:59:38 UTC, the subscriber recorded 137 acknowledgments since batch start. The mailbox counters converged at 139/139. Notifications include other mailbox changes. The last successful discovery was 09:59:35 UTC. The watch expiry was December 25 at 09:37 UTC.
+- Searched the recipient mailbox by sender and batch marker including Spam and Trash. Verified 100 unique markers, subjects, recipients and whitespace-normalized bodies against the local manifest. All were in Inbox and within the completed interval. Body whitespace differed in all 100. No missing or repeated markers.
+- Matched recipient IDs to 100 ready sources and 100 successful fetch jobs, no retries or duplicate fetches. Total ready sources reached 114 including 14 preexisting. No outstanding or failed sync work at the snapshot.
+- Gmail initially routed messages to Spam. Kairo excluded them and picked them up after the label changes. Gmail internal date to fetch completion took 9.18 seconds median, 131.6 seconds p95 and 341.6 seconds maximum. Seven exceeded 120 seconds. For the 62 arriving after Spam was clear at 09:47:37 UTC, median was 8.63 seconds, p95 14.83 and maximum 19.92. These timings exclude AI and downstream actions.
+- This first batch preceded the 300-message evaluation above. Keep the private manifest under secrets. Disruptive live tests remain in Phase 8.
+
+## Synthetic AI evaluation
+
+**Owner decision · 2026-12-18.** Defer the remaining live Gmail tests until all development is finished. See the [Phase 8 checklist](docs/ROADMAP.md#phase-8--qualify-and-operate-the-private-release). The live checks remain required before release. Keep recruitment writes off. The owner authorized a separate opt-in live simulator run for integration checks.
+
+- Integrated local Ollama with synthetic MIME fixtures and a validated label and evidence response. Qwen3 4B scored 10/16 initially. After prompt changes and conservative review rules the pipeline matched 16/16 development cases and 7/10 fresh cases. See [evaluation notes](docs/evaluations/README.md).
+- The subsequent 300-message evaluation selected Qwen3 8B. The 14B model performed poorly on Senyu according to the owner.
+- [Gemini prompt](docs/GEMINI_TEST_EMAILS.md) prepared for the separate test inbox seeding script. No messages sent.
+
+## Phase 2 progress
+
+### 2026-12-18 — Offline coverage and recovery
+
+- Added a read-only sample check and exposed expired-history recovery, watch expiry and source outcomes in Settings. A stale worker can no longer record a quota error or revoke the connection after losing its lease.
+- `./infra/check.sh` passed 35 Django tests, backend checks, frontend lint and build, worker crash recovery and runtime-role isolation. All eight eligible demo IDs matched the completed window, including one unrelated newsletter.
+- Simulated rollback after each of four listing and three history pages, retried from saved checkpoints and expired the cursor. Reconciliation recovered the missed message with 16 references and 16 fetch jobs. No live Google calls, development database changes or inference.
+
+### 2026-12-16 — First live Gmail import and shutdown
+
+- The owner connected Gmail. At shutdown, PostgreSQL showed 14 ready sources, 14 successful fetch jobs and two successful sync jobs. No pending, running or failed sync jobs. Ready means parsed, with recruitment relevance still unknown. Full mailbox coverage has not been independently checked.
+- Last successful discovery was 13:56 UTC. The stored watch expiry was December 23 at 13:40 UTC. A successful watch setup does not prove end-to-end Pub/Sub delivery.
+- Stopped the Gmail launcher, Django, Vite, sync worker, scheduler and subscriber. PostgreSQL exited cleanly with its named volume retained. No Kairo ports remained open. Gmail remains authorized. Initial development data includes three pending maintenance tests and one expired maintenance test lease, left untouched.
+- For a later live session, start PostgreSQL with `docker compose up -d --wait db`, then use `./infra/gmail-dev.sh`. Check connection health and catch-up after downtime. Reconnect if Google requires it. Restart any old Django shell before querying.
+- Open Phase 2 checks include known fixture coverage, live notification delivery, restart, history expiry, revocation and switching accounts. See [the roadmap](docs/ROADMAP.md#phase-2--observe-gmail-reliably).
+
+
+### 2026-12-16 — Google integration before first consent
+
+Batch B now includes Gmail OAuth with session state and PKCE, AES-GCM token storage, refresh and revocation, REST provider, pull subscriber and Settings controls. Applied mailbox.0003_credential in development. Local credentials, project and redirects were validated. ADC refresh and subscription consume permission were checked separately. No messages were pulled or mailbox access authorized by the agent.
+
+The 30-test suite includes mocked provider responses. The isolated worker crash and mailbox smoke checks passed. Chromium exercised mocked consent navigation and pause/resume at 390 and 1280 px. Compose overlay configuration validated. This checkpoint preceded the live import recorded above. See [test launch](docs/DEVELOPMENT.md#gmail-integration-test-on-senyu).
+
+
+### 2026-12-16 — Offline Gmail intake
+
+**Batch A verified with synthetic data.**  See [offline demo and design](docs/DEVELOPMENT.md#phase-2-offline-mailbox). Keep AI decisions and model experiments collaborative.
+
+- Applied mailbox.0001–0002 to development. Owner-scoped mailboxes, synchronization runs and source references use forced PostgreSQL policies and composite foreign keys. No fixtures were loaded into the development database.
+- The isolated check ran 22 Django tests, including 1,000 references and 100 repeated changes yielding exactly 1,000 fetch jobs. Covered page rollback, expired page and history cursors, mail arriving mid-import, duplicate hints, silent changes, quota backoff, revoked access, pause during an in-flight read, stale lease rejection and owner isolation.
+- The runtime-role demo exercises the registered sync handlers and replay against synthetic mail. T38 checks attribution only. AC-10 and AC-11 still require live provider verification. No Gmail credentials, private emails, AI calls or application records are involved.
+
 ## Phase 1 progress
 
 [Phase 1 roadmap and exit criteria](docs/ROADMAP.md#phase-1--build-the-repository-foundation)
 
-**6 of 12 steps complete · 6 remaining** including frontend verification.
+**12 of 12 foundation steps complete with synthetic data.** [Setup and verification](docs/DEVELOPMENT.md)
 
 | Step | Task | Status |
 |---|---|---|
@@ -14,16 +103,29 @@
 | 1.4 | Django initialization | Complete |
 | 1.5 | Django settings and PostgreSQL integration | Complete |
 | 1.6 | Custom user model and migrations | Complete |
-| **1.7** | **React frontend initialization** | **Next · Verify existing scaffold** |
-| 1.8 | Frontend and backend communication | Pending |
-| 1.9 | Authentication and user isolation | Pending |
-| 1.10 | Background job infrastructure | Pending |
-| 1.11 | Dockerization and operational foundation | Pending |
-| 1.12 | Manual verification and documentation | Pending |
+| 1.7 | React frontend initialization | Complete |
+| 1.8 | Frontend and backend communication | Complete |
+| 1.9 | Authentication and user isolation | Complete |
+| 1.10 | Background job infrastructure | Complete |
+| 1.11 | Dockerization and operational foundation | Complete |
+| 1.12 | Manual verification and documentation | Complete |
+
+## 2026-12-16 — Phase 1 verification on Senyu
+
+- Applied accounts.0002 and work.0002–0003 to development. Fresh isolated Compose installation also passed. Runtime uses a separate non-owner PostgreSQL role. No deployment or access changes to the LAN.
+- Ran infra/check.sh successfully. Seven tests passed plus the independent runtime-role and SIGKILL regression. A worker died during its first attempt with a shortened two-second lease. A new process completed attempt two with one delivered event and one completed receipt.
+- AC-15 / T28 foundation checks passed for two synthetic accounts. Verified CSRF, login/logout, time zone isolation, foreign job 404, default-deny RLS, owner-qualified foreign keys, transaction context reset on the same database connection, repeated key replay and changed request conflict. Future domain, cache and export tests remain open.
+- Ran the deployed scheduler and worker together. Checked HTTPS through Caddy with its exported CA, and Chromium login, empty dashboard, preferences and logout at 390 and 1280 px. Browser checks used a temporary certificate exception. Synthetic password absent from inspected application logs.
+- Encrypted a synthetic database and restored offline. Counts matched two users, two jobs, two receipts and two events. No operational backup schedule or off-host destination selected.
+- Before real traffic verify trusted LAN DNS, HTTPS and Android trust, Ollama access, Google authorization, retention and off-host backups. Keep Phase 2 fake-first. No live Gmail, AI or push integration yet.
+
+## 2026-12-15 — Frontend and API connected
+
+Developer confirmed manual testing through step 1.8. React Router and TanStack Query now power the application shell. The dashboard calls Django's health endpoint through the Vite proxy. Developer marked step 1.9 complete after Postman session testing. Resume at step 1.10. Confirm two-user isolation and worker recovery during final Phase 1 verification.
 
 ## 2026-12-14 — Phase 1, backend foundation and frontend scaffold
 
-**Resume on 2026-12-15 at step 1.7.** The React and TypeScript project already exists. Keep npm and the existing package-lock.json for now. Skip Vite scaffolding and dependency selection until the current setup has been checked.
+**Previous checkpoint at step 1.7.** The React and TypeScript project already exists. Keep npm and the existing package-lock.json for now. Skip Vite scaffolding and dependency selection until the current setup has been checked.
 
 ### Saved today
 
@@ -33,7 +135,7 @@
 - The developer confirmed Django checks passed, accounts.0001_initial was applied, and the database returned one user with a UUID primary key.
 - React, TypeScript, Vite, React Router and TanStack Query are present. Frontend build and lint results are still unconfirmed.
 
-### Next session
+### Original handoff
 
 1. From the repository root, run the following on Senyu. Use npm ci first if dependencies are missing.
 

@@ -1,0 +1,57 @@
+.evaluation {
+  max-width: 68rem;
+}
+.evaluation .card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  width: 100%;
+  max-width: none;
+}
+.evaluation .card > button {
+  justify-self: start;
+}
+.eval-controls {
+  display: flex;
+  align-items: end;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.eval-controls label {
+  flex: 1 1 9rem;
+}
+.eval-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+.eval-scroll table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.eval-scroll :is(th, td) {
+  padding: 0.7rem;
+  border-bottom: 1px solid var(--color-border);
+  text-align: right;
+  white-space: nowrap;
+}
+.eval-scroll th:first-child {
+  text-align: left;
+}
+.eval-scroll tr.selected {
+  background: #eaf5ee;
+}
+.evaluation .eval-scroll button {
+  background: transparent;
+  color: var(--color-primary);
+  padding: 0;
+  text-decoration: underline;
+}
+.evaluation summary {
+  cursor: pointer;
+  color: var(--color-primary);
+}
+.evaluation details p {
+  white-space: pre-wrap;
+  margin-top: 0.6rem;
+}

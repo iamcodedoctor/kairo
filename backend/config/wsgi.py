@@ -14,11 +14,11 @@ from django.core.wsgi import get_wsgi_application
 from config.environment import env
 
 os.environ.setdefault(
-    'DJANGO_SETTINGS_MODULE',
+    "DJANGO_SETTINGS_MODULE",
     env(
         "DJANGO_SETTINGS_MODULE",
         default="config.settings.production",
-    )
+    ),
 )
 
 application = get_wsgi_application()

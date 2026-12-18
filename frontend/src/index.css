@@ -1,6 +1,9 @@
+@import '@fontsource-variable/dm-sans/index.css';
+@import '@fontsource-variable/fraunces/index.css';
+
 :root {
   color-scheme: light;
-  --color-page: #f8f8f2;
+  --color-page: #f6f7f4;
   --color-surface: #fff;
   --color-text: #142f29;
   --color-muted: #48615a;
@@ -10,8 +13,8 @@
   --color-accent: #f5b642;
   --color-focus: #1462c4;
 
-  --font-body: system-ui, sans-serif;
-  --font-display: Georgia, 'Times New Roman', serif;
+  --font-body: 'DM Sans Variable',system-ui, sans-serif;
+  --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;

@@ -1,14 +1,218 @@
-export default function ApplicationsPage() {
-  return (
-    <section className="page">
-      <header className="page-header">
-        <h1>Applications</h1>
-        <p>Track your job applications and their progress.</p>
-      </header>
+import { useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { ChevronLeft, ChevronRight, Columns3, List, Search, SlidersHorizontal } from 'lucide-react'
+import {
+  group,
+  recent,
+  stagesByGroup,
+  terminal,
+  useTracker,
+  type Item,
+  type Stage,
+} from '../features/tracker/data'
+import { Badge, Company, Heading, Rows } from '../features/tracker/Shared'
+import Detail from '../features/tracker/Detail'
 
-      <div className="card">
-        Application tracking is coming in Phase 3.
+const pageSize = 15
+export default function ApplicationsPage({
+  mode = 'list',
+}: {
+  mode?: 'list' | 'review' | 'archive'
+}) {
+  const { items, demo, loading, error, refresh, stages } = useTracker()
+  const [params, setParams] = useSearchParams()
+  const [selected, select] = useState<Item | null | undefined>()
+  const [search, setSearch] = useState('')
+  const [sort, setSort] = useState('updated')
+  const [page, setPage] = useState(0)
+  const stage = params.get('stage') ?? ''
+  const board = params.get('view') === 'board' && mode === 'list'
+  function param(key: string, value: string) {
+    const next = new URLSearchParams(params)
+    if (value) next.set(key, value)
+    else next.delete(key)
+    setParams(next, { replace: true })
+    setPage(0)
+  }
+  if (error) return <button onClick={refresh}>Could not load applications. Retry</button>
+  if (loading) return <p role="status">Loading applications…</p>
+  const pool = items.filter((i) =>
+    mode === 'archive'
+      ? i.archived
+      : !i.archived && (mode === 'review' ? i.stage === 'Review' : i.stage !== 'Review'),
+  )
+  const filtered = pool
+    .filter((i) => {
+      const stageOk =
+        !stage ||
+        stage === i.stage ||
+        (stage === 'active' && !terminal.includes(i.stage)) ||
+        stage === 'group-' + group(i.stage)
+      return (
+        stageOk &&
+        [i.company, i.role, i.notes, i.evidence?.subject]
+          .join(' ')
+          .toLowerCase()
+          .includes(search.trim().toLowerCase())
+      )
+    })
+    .sort((a, b) =>
+      sort === 'company'
+        ? a.company.localeCompare(b.company)
+        : sort === 'applied'
+          ? (b.applied ?? '').localeCompare(a.applied ?? '') || recent(a, b)
+          : recent(a, b),
+    )
+  const last = Math.max(0, Math.ceil(filtered.length / pageSize) - 1),
+    current = Math.min(last, page)
+  const head = mode === 'review' ? 'Review' : mode === 'archive' ? 'Archive' : 'Applications'
+  const subtitle =
+    mode === 'review'
+      ? 'Check ambiguous messages and assign the right stage.'
+      : mode === 'archive'
+        ? 'Archived items stay here until you restore them.'
+        : demo
+          ? 'Synthetic samples · Each row represents one message.'
+          : 'Track roles, update stages and keep your notes together.'
+  return (
+    <section className="tracker">
+      <Heading
+        title={head}
+        subtitle={subtitle}
+        add={mode === 'list' ? () => select(null) : undefined}
+      />
+      <div className="filters">
+        <label>
+          <Search size={17} />
+          <input
+            type="search"
+            aria-label="Search applications"
+            placeholder="Search company, role or notes"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value)
+              setPage(0)
+            }}
+          />
+        </label>
+        {mode !== 'review' && (
+          <label>
+            <SlidersHorizontal size={16} />
+            <select
+              aria-label="Filter by stage"
+              value={stage}
+              onChange={(e) => param('stage', e.target.value)}
+            >
+              <option value="">All stages</option>
+              <option value="active">Active only</option>
+              {stage.startsWith('group-') && <option value={stage}>{stage.slice(6)} group</option>}
+              {stages.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+              {mode === 'archive' && <option>Review</option>}
+            </select>
+          </label>
+        )}
+        <label>
+          <select
+            aria-label="Sort applications"
+            value={sort}
+            onChange={(e) => {
+              setSort(e.target.value)
+              setPage(0)
+            }}
+          >
+            <option value="updated">Last updated</option>
+            <option value="company">Company A–Z</option>
+            <option value="applied">Applied date</option>
+          </select>
+        </label>
+        {mode === 'list' && (
+          <div className="view-switch">
+            <button aria-label="List view" aria-pressed={!board} onClick={() => param('view', '')}>
+              <List size={18} />
+            </button>
+            <button
+              aria-label="Board view"
+              aria-pressed={board}
+              onClick={() => param('view', 'board')}
+            >
+              <Columns3 size={18} />
+            </button>
+          </div>
+        )}
       </div>
+      {!filtered.length ? (
+        <div className="panel blank">
+          <h2>
+            {pool.length
+              ? 'No matches'
+              : mode === 'review'
+                ? 'All caught up'
+                : mode === 'archive'
+                  ? 'Your archive is empty'
+                  : 'No applications yet'}
+          </h2>
+          {pool.length ? (
+            <button
+              onClick={() => {
+                setSearch('')
+                param('stage', '')
+              }}
+            >
+              Clear filters
+            </button>
+          ) : (
+            <Link to="/">Back to overview</Link>
+          )}
+        </div>
+      ) : board ? (
+        <div className="board">
+          {Object.entries(stagesByGroup).map(([title, choices]) => {
+            const column = filtered.filter((i) => choices.includes(i.stage as Stage))
+            if (!column.length) return null
+            return (
+              <section key={title}>
+                <h3>
+                  {title} <small>{column.length}</small>
+                </h3>
+                {column.map((i) => (
+                  <button key={i.id} onClick={() => select(i)}>
+                    <Company item={i} />
+                    <Badge item={i} />
+                  </button>
+                ))}
+              </section>
+            )
+          })}
+        </div>
+      ) : (
+        <section className="panel">
+          <Rows rows={filtered.slice(current * pageSize, (current + 1) * pageSize)} open={select} />
+          <footer className="pager">
+            <span>
+              {current * pageSize + 1}–{Math.min(filtered.length, (current + 1) * pageSize)} of{' '}
+              {filtered.length}
+            </span>
+            <button
+              disabled={!current}
+              aria-label="Previous page"
+              onClick={() => setPage(current - 1)}
+            >
+              <ChevronLeft size={17} />
+            </button>
+            {current + 1} / {last + 1}
+            <button
+              disabled={current === last}
+              aria-label="Next page"
+              onClick={() => setPage(current + 1)}
+            >
+              <ChevronRight size={17} />
+            </button>
+          </footer>
+        </section>
+      )}
+      {selected !== undefined && <Detail item={selected} close={() => select(undefined)} />}
     </section>
   )
 }

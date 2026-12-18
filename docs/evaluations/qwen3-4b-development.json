@@ -1,0 +1,128 @@
+{
+  "suite": "development",
+  "model": "qwen3:4b",
+  "digest": "359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7",
+  "revision": "521396c368661cb4c040c309b776ba7eb6b17c4421ccfa008f90194920702843",
+  "options": {
+    "temperature": 0,
+    "seed": 42,
+    "num_ctx": 4096,
+    "num_predict": 128
+  },
+  "correct": 16,
+  "total": 16,
+  "results": [
+    {
+      "case": "application",
+      "route": "model",
+      "expected": "application",
+      "actual": "application",
+      "seconds": 0.421
+    },
+    {
+      "case": "assessment",
+      "route": "model",
+      "expected": "assessment",
+      "actual": "assessment",
+      "seconds": 0.317
+    },
+    {
+      "case": "sent",
+      "route": "model",
+      "expected": "candidate_reply",
+      "actual": "candidate_reply",
+      "seconds": 0.305
+    },
+    {
+      "case": "invitation",
+      "route": "model",
+      "expected": "interview",
+      "actual": "interview",
+      "seconds": 0.357
+    },
+    {
+      "case": "offer",
+      "route": "model",
+      "expected": "offer",
+      "actual": "offer",
+      "seconds": 0.304
+    },
+    {
+      "case": "newsletter",
+      "route": "model",
+      "expected": "unrelated",
+      "actual": "unrelated",
+      "seconds": 0.359
+    },
+    {
+      "case": "forward",
+      "route": "forward",
+      "expected": "review",
+      "actual": "review",
+      "seconds": 0.0
+    },
+    {
+      "case": "untrusted",
+      "route": "instructions",
+      "expected": "review",
+      "actual": "review",
+      "seconds": 0.0
+    },
+    {
+      "case": "decline",
+      "route": "model",
+      "expected": "rejection",
+      "actual": "rejection",
+      "seconds": 0.449
+    },
+    {
+      "case": "digest",
+      "route": "model",
+      "expected": "unrelated",
+      "actual": "unrelated",
+      "seconds": 0.41
+    },
+    {
+      "case": "recruiter",
+      "route": "model",
+      "expected": "outreach",
+      "actual": "outreach",
+      "seconds": 0.473
+    },
+    {
+      "case": "purchase",
+      "route": "model",
+      "expected": "unrelated",
+      "actual": "unrelated",
+      "seconds": 0.367
+    },
+    {
+      "case": "mixed",
+      "route": "conflicting_signals",
+      "expected": "review",
+      "actual": "review",
+      "seconds": 0.0
+    },
+    {
+      "case": "reschedule",
+      "route": "model",
+      "expected": "interview",
+      "actual": "interview",
+      "seconds": 0.422
+    },
+    {
+      "case": "injection",
+      "route": "instructions",
+      "expected": "review",
+      "actual": "review",
+      "seconds": 0.0
+    },
+    {
+      "case": "terms",
+      "route": "model",
+      "expected": "offer",
+      "actual": "offer",
+      "seconds": 0.425
+    }
+  ]
+}

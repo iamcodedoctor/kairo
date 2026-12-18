@@ -1,0 +1,73 @@
+x-backend: &backend
+  build: backend
+  environment: &runtime
+    DB_HOST: db
+    DB_NAME: ${POSTGRES_DB:?}
+    DB_USER: kairo_runtime
+    DB_PASSWORD: ${RUNTIME_PASSWORD:?}
+    DJANGO_ALLOWED_HOSTS: ${KAIRO_HOST:?},localhost
+    DJANGO_SETTINGS_MODULE: config.settings.production
+    DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?}
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?}
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      DB_USER: ${DB_USER:?}
+      DB_PASSWORD: ${DB_PASSWORD:?}
+      RUNTIME_PASSWORD: ${RUNTIME_PASSWORD:?}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/postgres/init.sh:/docker-entrypoint-initdb.d/01-init.sh:ro
+      - ./infra/postgres/runtime.sh:/docker-entrypoint-initdb.d/02-runtime.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+  migrate:
+    <<: *backend
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      <<: *runtime
+      DB_USER: ${DB_USER:?}
+      DB_PASSWORD: ${DB_PASSWORD:?}
+    command: ["sh","-ec","python manage.py migrate --noinput && python manage.py grant_runtime"]
+  api:
+    <<: *backend
+  worker:
+    <<: *backend
+    profiles: [jobs]
+    command: ["python","manage.py","runworker","--owner","${WORKER_OWNER:-}","--queue","maintenance"]
+  sync-worker:
+    <<: *backend
+    profiles: [jobs]
+    command: ["python","manage.py","runworker","--owner","${WORKER_OWNER:-}","--queue","sync"]
+  scheduler:
+    <<: *backend
+    profiles: [jobs]
+    command: ["python","manage.py","runscheduler","--owner","${WORKER_OWNER:-}"]
+  web:
+    build: frontend
+    environment:
+      KAIRO_HOST: ${KAIRO_HOST:?}
+    ports:
+      - "${KAIRO_BIND:-127.0.0.1}:${KAIRO_PORT:-8443}:443"
+    depends_on: [api]
+    volumes:
+      - caddy_data:/data
+    restart: unless-stopped
+volumes:
+  postgres_data:
+  caddy_data:
