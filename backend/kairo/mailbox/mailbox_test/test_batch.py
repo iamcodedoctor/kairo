@@ -177,3 +177,70 @@ class SenderTests(TestCase):
         self.assertEqual(self.client.get("/test/").json()["status"], "reauthorize")
         self.assertEqual(self.authorize(), "/mailbox-test")
         self.assertEqual(self.client.get("/test/").json()["generated"], 1)
+
+    @override_settings(FOLLOWUP_TEST=True)
+    def test_followups_only_after_consent_preserve_thread_and_do_not_repeat(self):
+        from ..management.commands.scorefollowups import verify
+        from . import followups
+
+        def prepared(*args):
+            return {
+                "digest": "test",
+                "sender": self.sender,
+                "titles": {"job": "Oak"},
+                "seeds": {},
+                "samples": [
+                    {
+                        **MAIL,
+                        "id": str(i),
+                        "expected": "job",
+                        "refs": [0] if i == 1 else [],
+                    }
+                    for i in range(78)
+                ],
+            }
+
+        self.enterContext(patch.object(followups, "prepare", side_effect=prepared))
+        self.assertEqual(self.client.get("/test/").json()["total"], 78)
+        batch.tick()
+        self.transport.assert_not_called()
+        self.assertEqual(self.authorize(size=78), "/mailbox-test")
+        self.transport.reset_mock()
+        self.transport.return_value = {"id": "sent"}
+        batch.tick()
+        batch.tick()
+        self.assertEqual(self.transport.call_count, 1)
+        with batch.batch() as state:
+            self.assertTrue(state["waiting"])
+            msg = BytesParser(policy=policy.default).parsebytes(
+                base64.urlsafe_b64decode(self.transport.call_args.kwargs["body"]["raw"])
+            )
+            msg["Message-ID"] = "<first@example.org>"
+            i, rfc, parsed = verify(msg.as_bytes(), state)
+            self.assertEqual(i, 0)
+            self.assertEqual(parsed["authored"], MAIL["body"])
+            msg.replace_header("From", "unknown@example.org")
+            self.assertIsNone(verify(msg.as_bytes(), state))
+            state["samples"][0]["rfc_id"] = rfc
+        batch.tick()
+        reply = BytesParser(policy=policy.default).parsebytes(
+            base64.urlsafe_b64decode(self.transport.call_args.kwargs["body"]["raw"])
+        )
+        self.assertEqual(reply["In-Reply-To"], "<first@example.org>")
+        for _ in range(80):
+            batch.tick()
+        self.assertEqual(self.transport.call_count, 78)
+        self.assertFalse((batch.directory() / "batch.json").exists())
+        with batch.batch() as state:
+            self.assertEqual(state["status"], "complete")
+            self.assertNotIn("grant", state)
+            previous = state["id"]
+        with self.assertRaises(ValueError):
+            batch.start(
+                self.sender,
+                "token",
+                time.time() + 600,
+                previous=previous,
+                size=78,
+                digest="test",
+            )

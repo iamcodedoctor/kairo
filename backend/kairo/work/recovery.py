@@ -9,6 +9,7 @@ from django.db.models.functions import Now
 from kairo.accounts.models import User
 from kairo.accounts.scope import scoped
 
+from .events import notify
 from .models import Job, JobStatus
 from .services import DEFAULT_LEASE_SECONDS, JobLeaseLostError
 
@@ -86,6 +87,7 @@ def fail(*, owner, job, delay=0):
     Job.objects.select_for_update().filter(owner=owner, pk=job.pk).first()
     if not current(owner, job).update(**failure_fields(job, "handler_error", delay)):
         raise JobLeaseLostError
+    notify(owner.pk, "progress")
 
 
 @scoped()

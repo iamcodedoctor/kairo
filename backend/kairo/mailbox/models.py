@@ -25,6 +25,7 @@ class Mailbox(Owned):
     identity = models.CharField(max_length=128)
     state = models.CharField(max_length=16, choices=State, default=State.ACTIVE)
     generation = models.PositiveBigIntegerField(default=1)
+    tracking_since = models.DateTimeField(null=True, editable=False)
     automation_paused = models.BooleanField(default=False)
     start = models.DateTimeField()
     created_at = models.DateTimeField()

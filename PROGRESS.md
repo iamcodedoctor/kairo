@@ -1,5 +1,78 @@
 # Kairo development log
 
+## 2026-12-22 · Automatic tracking for controlled Gmail tests
+
+[Tracking controls](docs/DEVELOPMENT.md#automatic-gmail-tracking) now connect Gmail interpretation to persistent application histories. The mailbox switch defaults off. Evidence, projection, application changes and the interpretation result commit together under the owner and worker locks. Explicit backfill is separate from tracking future mail. Migration mailbox.0005 applied on Senyu.
+
+116 Django tests passed along with frontend lint and build, runtime checks, worker recovery and isolation. Queue tests simulated the Gmail transport. In a separate rolled-back transaction the local models processed a synthetic acknowledgment, two interviews and an offer without a seeded application. One card retained four events, two appointments and salary terms. Chromium at 390 and 1366 pixels exercised the controls and card using intercepted responses from this test. No personal mailbox was connected or automatically imported. The previous 78-message live run measured seeded matching only.
+
+Next verify supported creation and updates on fresh, authorized test messages with natural variations, out-of-order arrivals, concurrent roles and manual decisions. Privacy, erasure, backup and live recovery qualification remain open.
+
+## 2026-12-22 · Live Gmail continuations scored
+
+The controlled run verified all 78 follow-ups and recorded 82 mailbox acknowledgments, zero duplicate observations and a 36.4 second p95 from send attempt to score. Of 78 follow-ups, 37 linked by thread, 36 by employer and role, four by model suggestion and one needed review. All 77 assigned links matched the known source. Fifteen classification decisions were labeled review independently of the link decision. This is a previously seen synthetic set with 25 seeded jobs.
+
+The [read-only preview](docs/DEVELOPMENT.md#read-only-gmail-preview) exposes live test histories and a separate shadow inbox. Automatic classification and link suggestions apply to newly parsed emails for the configured owner when automation is unpaused. No personal account was connected and no personal application was modified. Independent accuracy, consent policy, retention, erasure, recovery and backup gates remain open.
+
+110 Django tests passed with runtime owner isolation and worker recovery. Chromium checked mobile and desktop layouts against intercepted API responses from the owner-scoped history and preview views.
+
+## 2026-12-22 · Live follow-up test prepared
+
+The [follow-up sender](docs/DEVELOPMENT.md#live-follow-up-test-on-senyu) uses the original sender and test receiver for 78 continuations. It checks recipient-side sync, resolves reply headers from received messages and compares predicted links with expected histories. The isolated test scorer uses Qwen3 8B v2 for classification, EmbeddingGemma for retrieval and GPT-OSS 20B for ambiguous associations.
+
+109 Django tests passed. Local checks verified 78 MIME messages including 38 replies. Chromium checked preview, search and a mocked authorization request at 390 and 1366 pixels. A three-message in-memory smoke check exercised the local models. Live delivery requires browser consent. No live scores are claimed here.
+
+## 2026-12-22 · Phase 5 synthetic history replay
+
+The [history dashboard](docs/DEVELOPMENT.md#synthetic-history-replay) groups 103 synthetic messages across 25 seeded job histories. No follow-ups were sent. Gmail ingestion and live tracker automation remain separate. The 78 queries include 40 new threads and 38 replies. Six methods were replayed in chronological order on Senyu.
+
+| Method | Correct | Wrong | Review |
+|---|---:|---:|---:|
+| Thread and employer/role rules | 69 | 0 | 9 |
+| Thread-aware keywords | 71 | 7 | 0 |
+| EmbeddingGemma alone | 45 | 33 | 0 |
+| Hybrid rank with rules | 75 | 3 | 0 |
+| Hybrid with Qwen3 8B | 76 | 2 | 0 |
+| Hybrid with GPT-OSS 20B | 76 | 0 | 2 |
+
+The last two methods call the model only when rules abstain. Earlier decisions change later candidates. GPT-OSS made five calls and left two messages in the same thread for review. A temporary replay with two manual assignments retained all 78 expected associations. The owner copy retains the original queue.
+
+The isolated regression run passed 108 tests, runtime isolation and worker recovery. Chromium checked the evaluation build at 390 and 1366 pixels with intercepted requests. A separate Django API replay used the actual local models and temporary files.
+
+**Next** test independent histories with new applications, repeated attempts, same-employer roles, unrelated messages and misleading threads. This is a development set with known seeds and templated subjects. The demonstration does not validate automatic application creation, field extraction, reminders or real mailbox writes.
+
+## 2026-12-19 · Phase 4 exit verified
+
+**Next task — Phase 5 shadow evaluation.** Validate extraction and retrieval on independently labeled synthetic histories. Compare no context with structured matching, including schedule revisions, task fulfillment and multi-role decisions. Keep automatic Gmail writes off.
+
+- Applied applications.0005_commitments in development. The [Phase 4 demo](docs/DEVELOPMENT.md#phase-4-commitments-demo) adds appointments, tasks, amended compensation and planned reminders to Willow Works. The dashboard shows upcoming commitments and review issues. Saved records support manual revisions and previews.
+- Verified independent task deadlines, ambiguous zones, daylight-saving transitions, reschedule and cancellation, partial offers, explicit acceptance, negotiation, amendments and terminal obligations. Related revisions move together on correction and undo. The runtime check repeats the demo and verifies reminder counts and cross-owner isolation.
+- Passed 100 Django tests. Chromium at 390 and 1366 pixels exercised correcting a source zone, completing a task, canceling an appointment, adding compensation, approval, split and merge. Checks used the built frontend, local request routing, the Django test client and rolled-back PostgreSQL transactions.
+- Mail extraction remains limited to the synthetic intake contract. Recurring calendar rules require review. No live Gmail access, external actions or notifications. Delivery remains Phase 7 work.
+
+## 2026-12-19 · Phase 3 exit verified
+
+**Next task — Phase 4 commitments.** Start with appointment identity, explicit time zones, rescheduling and cancellation. Replay the original invitation after a reschedule and verify that only the latest appointment remains active.
+
+- Applied applications.0004_processes in development. [Extended demo](docs/DEVELOPMENT.md#phase-3-timeline-demo) covers nine synthetic messages, ten facts and four applications, plus a separate recruiter opportunity and an unassigned rejection. No personal mailbox access or live tracker writes.
+- [Rules](backend/kairo/applications/rules.py) cover subject and body evidence, effective chronology, parallel phases, explicit outcomes and reopening. [Matching](backend/kairo/applications/timeline.py) distinguishes agencies, clients, candidate IDs, requisitions, attempts and corrected associations. [Corrections](backend/kairo/applications/corrections.py) support versioned previews, edit, approval, rejection, dismissal, reassignment, unlink, merge, split and compensating undo. Party and identifier facts live on source events. The review queue groups unassigned facts.
+- Passed 88 Django tests. Chromium exercised approval, split and merge at 390 and 1366 pixels using the production frontend build and Django test client with rolled-back PostgreSQL transactions. The checks used a test login and local request routing. Gmail URL formation and missing-source handling used synthetic references. No live Google navigation tested.
+- Phase 3 uses deterministic formats on a disconnected synthetic mailbox. Keep Gmail shadow results separate. Evaluate broader model coverage and retrieval in Phase 5 and qualify live automation in Phase 8.
+
+## 2026-12-19 · Phase 3 synthetic timeline
+
+- Applied applications.0003_timeline to development. The [timeline demo](docs/DEVELOPMENT.md#phase-3-timeline-demo) runs on demand without Gmail or Ollama. It creates two Northstar Labs applications, matches a new-thread interview by application ID and holds an ambiguous rejection unassigned. It uses a disconnected synthetic mailbox and excludes personal records and frozen previews.
+- Added owner-scoped event and correction records, source revisions, exact spans, chronological stage projection, preview and version checks, reassignment, unlink, dismissal and one-step compensating undo. Manual stage edits take priority over older evidence. The UI shows source text from the synthetic fixtures and review counts.
+- All 76 Django tests and the full regression run passed, including concurrent deliveries with a manual stage edit, worker crash recovery and cross-owner checks. Added the missing runtime grants for tracker tables and verified replay and dismissal under the runtime role.
+- Exercised the demo command in a rolled-back development transaction. Browser checks at 390 and 1366 pixels used the generated synthetic collection with mocked session and correction responses. No personal mail processed or live automation enabled.
+- **Next** expand the event and transition rules, distinguish agencies and reapplications, support opportunity conversion, and build merge and split with dependency-aware reversal. Evaluate corrected candidate retrieval before qualifying live automation. Phase 3 remains open.
+
+## 2026-12-19 · First shadow interview proposal
+
+- Verified one synthetic MIME invitation through local Qwen3 8B v2. The [shadow extractor](backend/kairo/intelligence/extraction.py) checks a single explicit invitation format. It records exact positions for employer, role, stage and optional application ID. The worker binds the proposal to the owner-scoped Communication ID and revision, which identify the underlying mailbox and Gmail message. A user-facing Gmail link is still pending.
+- 67 automated tests passed, including a fake mailbox worker run, missing fields, competing IDs, mixed roles and an incomplete role match. The title heuristic has limited vocabulary and can send single roles to review. The frozen evaluation is unchanged. No personal mailbox access or automatic application writes.
+- **Next** build owner-scoped candidate lookup across threads using synthetic histories. Test competing roles, conflicting IDs and corrected links. Expand extraction beyond the first wording and compare retrieval against no context before enabling any tracker writes. Keep live verification on the dedicated account until the Phase 8 checks pass.
+
 ## 2026-12-18 · End-of-day handoff
 
 **Next task — structured extraction and Gmail references.** Start with one synthetic interview invitation. Extract the employer, role, application ID when present and proposed stage. Link the event to its original Gmail message and verify each extracted fact against the source. Test missing fields and multiple roles before connecting extraction to tracker writes.

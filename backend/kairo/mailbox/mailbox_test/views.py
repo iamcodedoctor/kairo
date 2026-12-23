@@ -15,7 +15,8 @@ from kairo.accounts.scope import owner_scope
 
 from .. import google
 from ..models import Mailbox
-from .batch import ERRORS, RECIPIENT, SEND, SIZES, TOTAL, batch, start
+from . import followups
+from .batch import ERRORS, RECIPIENT, SEND, SIZES, TOTAL, batch, directory, start
 
 
 def enabled(request):
@@ -33,7 +34,7 @@ def connected(owner):
         ).exists()
 
 
-def consent(request, sender, previous, size):
+def consent(request, sender, previous, size, digest=None):
     state = "sender-" + secrets.token_urlsafe(32)
     verifier = secrets.token_urlsafe(64)
     query = urlencode(
@@ -59,6 +60,7 @@ def consent(request, sender, previous, size):
         "verifier": verifier,
         "sender": sender,
         "previous": previous,
+        "digest": digest,
         "size": size,
         "owner": str(request.user.pk),
         "expires": time.time() + 600,
@@ -112,6 +114,7 @@ def callback(request):
                 time.time() + int(data["expires_in"]),
                 previous=pending["previous"],
                 size=pending["size"],
+                digest=pending.get("digest"),
             )
             target = "/mailbox-test"
         except ERRORS:
@@ -127,20 +130,28 @@ class MailTest(APIView):
         if not enabled(request):
             return Response(status=404)
         with batch() as state:
+            live = followups.enabled()
+            if live and state["status"] == "idle":
+                state.update(followups.prepare(directory(), RECIPIENT))
             return Response(
                 {
                     "recipient": RECIPIENT,
                     "acknowledged": state.get("acknowledged", 0),
                     "connected": connected(request.user),
-                    "total": len(state["plan"]) if "plan" in state else TOTAL,
+                    "total": len(state["plan"])
+                    if "plan" in state
+                    else followups.COUNT
+                    if live
+                    else TOTAL,
                     "batchId": state.get("id"),
                     "archived": state.get("archived", 0),
-                    "sizes": SIZES,
+                    "sizes": [followups.COUNT] if live else SIZES,
+                    "live": followups.summary(state) if live else None,
                     "sent": state.get("sent", 0),
                     "generated": len(state["samples"]),
                     "sender": state.get("sender", ""),
                     "status": state["status"],
-                    "marker": state["samples"][-1]["marker"]
+                    "marker": state["samples"][state["sent"]]["marker"]
                     if state["status"] == "uncertain"
                     else "",
                 },
@@ -161,7 +172,17 @@ class MailTest(APIView):
                 size = request.data.get("size", TOTAL)
                 if status == "reauthorize":
                     size = len(state["plan"])
-                if type(size) is not int or size not in SIZES:
+                digest = None
+                if followups.enabled():
+                    if status == "complete":
+                        return Response(status=409)
+                    prepared = followups.prepare(directory(), RECIPIENT)
+                    if request.data.get("sender") != prepared["sender"]:
+                        return Response(status=400)
+                    digest = prepared["digest"]
+                if type(size) is not int or size not in (
+                    [followups.COUNT] if followups.enabled() else SIZES
+                ):
                     return Response(status=400)
                 sender = str(request.data.get("sender", "")).strip().lower()
                 if (
@@ -171,7 +192,7 @@ class MailTest(APIView):
                 ):
                     return Response(status=400)
                 try:
-                    return consent(request, sender, state.get("id"), size)
+                    return consent(request, sender, state.get("id"), size, digest)
                 except ERRORS:
                     return Response(status=503)
             if action == "pause" and status in ("running", "sending"):
@@ -184,10 +205,11 @@ class MailTest(APIView):
             elif (
                 status == "uncertain"
                 and action in ("delivered", "retry")
-                and request.data.get("marker") == state["samples"][-1]["marker"]
+                and request.data.get("marker")
+                == state["samples"][state["sent"]]["marker"]
             ):
                 if action == "delivered":
-                    state["samples"][-1]["manually_confirmed"] = True
+                    state["samples"][state["sent"]]["manually_confirmed"] = True
                     state["sent"] += 1
                 state.pop("pause", None)
                 state["status"] = "paused"
@@ -197,3 +219,74 @@ class MailTest(APIView):
             else:
                 return Response(status=409)
         return Response(status=204)
+
+
+@extend_schema(exclude=True)
+class LiveHistories(APIView):
+    def render_run(self, request, change=None):
+        from datetime import UTC, datetime
+
+        from kairo.intelligence.evaluation.board import DEFAULT, present
+        from kairo.intelligence.evaluation.history import metrics
+
+        preview = (
+            not settings.DEBUG
+            and not settings.MAIL_TEST_OWNER
+            and getattr(settings, "SHADOW_OWNER", "") == str(request.user.pk)
+            and request.build_absolute_uri("/").rstrip("/") == settings.GOOGLE_ORIGIN
+        )
+        if not followups.enabled() or not (enabled(request) or preview):
+            return Response(status=404)
+        with batch() as state:
+            if "seeds" not in state:
+                return Response(status=409)
+        messages = list(state["seeds"].values())
+        cards = {}
+        for key, title in state["titles"].items():
+            company, _, role = title.partition(" · ")
+            cards[key] = {"company": company, "role": role}
+        gold = {}
+        results = {}
+        for item in state["samples"]:
+            if "decision" not in item:
+                continue
+            k = item["id"]
+            gold[k] = item["expected"]
+            results[k] = item["decision"]
+            messages.append(
+                {
+                    "id": k,
+                    "subject": item["parsed"]["subject"],
+                    "body": item["parsed"]["authored"],
+                    "thread": item["thread"],
+                    "seed": False,
+                    "at": datetime.fromtimestamp(item["received"], UTC).isoformat(),
+                    "label": item["label"],
+                }
+            )
+        report = {
+            "runs": {
+                DEFAULT: {
+                    "results": results,
+                    "summary": metrics(results, gold),
+                    "seconds": 0,
+                    "calls": 0,
+                }
+            },
+            "embedding_seconds": 0,
+        }
+        data = present(
+            directory(), messages, cards, report, "live-" + state["id"], change
+        )
+        if data is None:
+            return Response(status=409)
+        data.update(
+            running=len(results) < len(state["samples"]), failure=state.get("issue")
+        )
+        return Response(data, headers={"Cache-Control": "no-store"})
+
+    def get(self, request):
+        return self.render_run(request)
+
+    def post(self, request):
+        return self.render_run(request, request.data)

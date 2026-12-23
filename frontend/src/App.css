@@ -40,7 +40,8 @@
   text-wrap: pretty;
 }
 
-.login { width: min(100%, 23rem); text-align: left; }
+.login a { text-align: center; text-decoration: underline; }
+.login { display: grid; gap: 1rem; width: min(100%, 23rem); text-align: left; }
 .login label, .login button { width: 100%; }
 .login input, .card select {
   display: block;

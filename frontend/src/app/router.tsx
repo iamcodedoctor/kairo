@@ -1,3 +1,5 @@
+import ShadowInbox from '../pages/ShadowInbox'
+import HistoryPage from '../pages/HistoryPage'
 import EvaluationPage from '../pages/EvaluationPage'
 import { createBrowserRouter } from 'react-router-dom'
 import AppLayout from '../layouts/AppLayout'
@@ -33,11 +35,20 @@ export const router = createBrowserRouter([
         element: <SettingsPage />,
       },
       ...(import.meta.env.VITE_EVALUATION === '1'
-        ? [{ path: 'evaluation', element: <EvaluationPage /> }]
+        ? [
+            { path: 'evaluation', element: <EvaluationPage /> },
+            { path: 'evaluation/history', element: <HistoryPage /> },
+          ]
+        : []),
+      { path: 'gmail-preview', element: <ShadowInbox /> },
+      ...(import.meta.env.VITE_FOLLOWUPS === '1'
+        ? [{ path: 'mailbox-test/history', element: <HistoryPage live /> }]
         : []),
       ...(import.meta.env.VITE_MAIL_TEST === '1'
         ? [{ path: 'mailbox-test', element: <MailboxTestPage /> }]
-        : []),
+        : import.meta.env.VITE_FOLLOWUPS === '1'
+          ? [{ path: 'mailbox-test', element: <HistoryPage live /> }]
+          : []),
       {
         path: '*',
         element: <NotFoundPage />,

@@ -1,3 +1,5 @@
+import Commitments from '../features/tracker/Commitments'
+import { MailActivity } from '../features/tracker/MailActivity'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Columns3, List, Search, SlidersHorizontal } from 'lucide-react'
@@ -19,9 +21,12 @@ export default function ApplicationsPage({
 }: {
   mode?: 'list' | 'review' | 'archive'
 }) {
-  const { items, demo, loading, error, refresh, stages } = useTracker()
+  const { items, priorities, claims, opportunities, demo, loading, error, refresh, stages } =
+    useTracker()
   const [params, setParams] = useSearchParams()
   const [selected, select] = useState<Item | null | undefined>()
+  const linked=items.find(item=>item.id===params.get('card'))
+  const detail=selected===undefined?linked:selected
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState('updated')
   const [page, setPage] = useState(0)
@@ -36,6 +41,44 @@ export default function ApplicationsPage({
   }
   if (error) return <button onClick={refresh}>Could not load applications. Retry</button>
   if (loading) return <p role="status">Loading applications…</p>
+  const issues =
+    mode === 'review'
+      ? priorities.filter(
+          (p) =>
+            p.issue &&
+            [p.item.company, p.item.role, p.title, p.issue]
+              .join(' ')
+              .toLowerCase()
+              .includes(search.trim().toLowerCase()),
+        )
+      : []
+  const pending =
+    mode === 'review'
+      ? claims.filter(
+          (c) =>
+            !c.application_id &&
+            [c.company, c.role, c.body, c.stage, c.reason, c.identifier]
+              .join(' ')
+              .toLowerCase()
+              .includes(search.trim().toLowerCase()),
+        )
+      : []
+  const groups = new Map<string, typeof pending>()
+  for (const c of pending) {
+    const key = JSON.stringify([c.thread || c.message, c.reason, c.identifier, c.dismissed])
+    const group = groups.get(key) ?? []
+    group.push(c)
+    groups.set(key, group)
+  }
+  const leads =
+    mode === 'list' && !stage && !board
+      ? opportunities.filter((o) =>
+          [o.company, o.role, o.opportunity]
+            .join(' ')
+            .toLowerCase()
+            .includes(search.trim().toLowerCase()),
+        )
+      : []
   const pool = items.filter((i) =>
     mode === 'archive'
       ? i.archived
@@ -72,7 +115,7 @@ export default function ApplicationsPage({
       : mode === 'archive'
         ? 'Archived items stay here until you restore them.'
         : demo
-          ? 'Synthetic samples · Each row represents one message.'
+          ? 'Synthetic applications and email previews.'
           : 'Track roles, update stages and keep your notes together.'
   return (
     <section className="tracker">
@@ -81,6 +124,9 @@ export default function ApplicationsPage({
         subtitle={subtitle}
         add={mode === 'list' ? () => select(null) : undefined}
       />
+      {mode === "list" && import.meta.env.VITE_EVALUATION === "1" && <Link to="/evaluation/history">Synthetic email histories →</Link>}
+      {mode!=="archive"&&import.meta.env.VITE_FOLLOWUPS==="1"&&<Link className="mail-bridge" to={mode==="review"?"/mailbox-test/history#review":"/mailbox-test/history"}><strong>{mode==="review"?"Review unassigned Gmail messages":"Open live Gmail histories"} →</strong><span>Test workspace · Separate from your personal applications</span></Link>}
+      {mode==="list"&&import.meta.env.VITE_SHADOW==="1"&&<Link className="mail-bridge" to="/gmail-preview"><strong>Gmail tracking →</strong><span>Manage automatic creation and email updates</span></Link>}
       <div className="filters">
         <label>
           <Search size={17} />
@@ -142,7 +188,55 @@ export default function ApplicationsPage({
           </div>
         )}
       </div>
-      {!filtered.length ? (
+      {issues.length > 0 && (
+        <section className="panel">
+          <header>
+            <h2>Commitments to check</h2>
+          </header>
+          {issues.map((p, index) => (
+            <button className="review-row" key={index} onClick={() => select(p.item)}>
+              <span>
+                {p.item.company} · {p.title}
+                <small>{p.issue}</small>
+              </span>
+              <ChevronRight size={17} />
+            </button>
+          ))}
+        </section>
+      )}
+      {leads.length > 0 && (
+        <section className="panel lead-list">
+          <h2>Recruiter opportunities · {leads.length}</h2>
+          <p>These conversations are separate from application totals.</p>
+          {leads.map((o) => (
+            <details key={o.id}>
+              <summary>
+                {o.company || 'Employer unknown'} · {o.role || 'Role unknown'} · {o.opportunity}
+              </summary>
+              <Commitments key={o.version} id={o.id} disabled={false} close={refresh} />
+              {claims
+                .filter((c) => c.application_id === o.id)
+                .map((c) => (
+                  <MailActivity key={c.id + c.version} claim={c} />
+                ))}
+            </details>
+          ))}
+        </section>
+      )}
+      {[...groups].map(([key, group]) => (
+        <section key={key}>
+          {group.length > 1 && (
+            <h3>
+              {group.length} related messages · {group[0].reason}
+            </h3>
+          )}
+          {group.map((c) => (
+            <MailActivity key={c.id + c.version} claim={c} />
+          ))}
+        </section>
+      ))}
+      {!filtered.length &&
+      (pending.length || leads.length || issues.length) ? null : !filtered.length ? (
         <div className="panel blank">
           <h2>
             {pool.length
@@ -212,7 +306,7 @@ export default function ApplicationsPage({
           </footer>
         </section>
       )}
-      {selected !== undefined && <Detail item={selected} close={() => select(undefined)} />}
+      {detail !== undefined && <Detail item={detail} close={() => {select(undefined);if(params.has("card"))param("card","")}} />}
     </section>
   )
 }

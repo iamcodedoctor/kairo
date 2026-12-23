@@ -17,6 +17,7 @@ from django.conf import settings
 
 from .. import google
 from ..providers import Revoked, Throttled
+from . import followups
 from .generator import MODEL, TOTAL, generate, plan
 
 SIZES = (TOTAL, 2 * TOTAL, 3 * TOTAL)
@@ -35,7 +36,9 @@ ERRORS = (
 
 
 def directory():
-    folder = Path(settings.MAIL_TEST_DIR) / settings.MAIL_TEST_OWNER
+    folder = Path(settings.MAIL_TEST_DIR) / (
+        settings.MAIL_TEST_OWNER or settings.SHADOW_OWNER
+    )
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     return folder
 
@@ -43,7 +46,7 @@ def directory():
 @contextmanager
 def batch():
     folder = directory()
-    path = folder / "batch.json"
+    path = folder / ("followups.json" if followups.enabled() else "batch.json")
     with (folder / "batch.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         before = path.read_text() if path.exists() else ""
@@ -73,8 +76,27 @@ def credential(state, token=None):
     return cipher.decrypt(raw[:12], raw[12:], aad).decode()
 
 
-def start(sender, token, expires, *, previous=None, size=TOTAL):
+def start(sender, token, expires, *, previous=None, size=TOTAL, digest=None):
     with batch() as state:
+        if followups.enabled():
+            if (
+                previous != state.get("id")
+                or size != followups.COUNT
+                or state["status"] not in ("idle", "reauthorize")
+            ):
+                raise ValueError("Invalid continuation consent")
+            prepared = followups.prepare(directory(), RECIPIENT)
+            if (
+                prepared["sender"] != sender
+                or digest != prepared["digest"]
+                or state.get("digest", digest) != digest
+            ):
+                raise ValueError("Sender or dataset changed")
+            if state["status"] == "idle":
+                followups.initialize(state, prepared)
+            credential(state, token)
+            state.update(status="running", expires=expires)
+            return
         if size not in SIZES or previous != state.get("id"):
             raise ValueError("Invalid size or stale consent")
         if state["status"] == "reauthorize":
@@ -110,11 +132,14 @@ def start(sender, token, expires, *, previous=None, size=TOTAL):
         state.update(status="running", expires=expires)
 
 
-def wire(sender, sample):
+def wire(sender, sample, refs=()):
     mail = EmailMessage()
     mail["From"] = sender
     mail["To"] = RECIPIENT
     mail["Subject"] = sample["subject"]
+    if refs:
+        mail["In-Reply-To"] = refs[-1]
+        mail["References"] = " ".join(refs)
     mail.set_content(sample["body"] + "\n\n" + sample["marker"])
     return {"raw": base64.urlsafe_b64encode(mail.as_bytes()).decode()}
 
@@ -152,7 +177,14 @@ def tick():
             state["status"] = "reauthorize"
             state.pop("grant", None)
             return 1
-        body = wire(state["sender"], state["samples"][index])
+        sample = state["samples"][index]
+        refs = followups.references(state, sample) if followups.enabled() else []
+        if followups.enabled():
+            state["waiting"] = not all(refs)
+            if state["waiting"]:
+                return 3
+            sample["sent_at"] = time.time()
+        body = wire(state["sender"], sample, refs)
         token = credential(state)
         # Commit this boundary before HTTP. A crash must never cause a blind resend.
         state["status"] = "sending"

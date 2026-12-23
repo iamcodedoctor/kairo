@@ -3,6 +3,7 @@
 import base64
 import json
 import secrets
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.parse import quote
@@ -10,6 +11,7 @@ from urllib.parse import quote
 import requests
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from django.conf import settings
+from django.db import connections
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
 
@@ -238,6 +240,24 @@ class Gmail:
                 mid, item.get("threadId", ""), self.box.start, removed=True
             )
 
+    def references(self, items):
+        """Emit metadata as it arrives, with bounded concurrent Gmail reads."""
+
+        def load(item):
+            try:
+                return self.metadata(item)
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            futures = [pool.submit(load, item) for item in items]
+            try:
+                for future in as_completed(futures):
+                    yield future.result()
+            finally:
+                for future in futures:
+                    future.cancel()
+
     def listing(self, start, end, token):
         page = self.call(
             "messages",
@@ -245,10 +265,11 @@ class Gmail:
             maxResults=25,
             pageToken=token or None,
         )
-        refs = (self.metadata(m) for m in page.get("messages", []))
+        refs = self.references(page.get("messages", []))
         return Page(
-            tuple(r for r in refs if start <= r.received_at < end),
+            (),
             page.get("nextPageToken", ""),
+            stream=(r for r in refs if start <= r.received_at < end),
         )
 
     def history(self, anchor, token):
@@ -267,9 +288,10 @@ class Gmail:
                     item = change["message"]
                     changed[item["id"]] = item
         return Page(
-            tuple(self.metadata(m) for m in changed.values()),
+            (),
             page.get("nextPageToken", ""),
             page["historyId"],
+            stream=self.references(changed.values()),
         )
 
     def fetch(self, message_id):

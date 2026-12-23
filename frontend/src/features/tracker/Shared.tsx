@@ -37,11 +37,11 @@ export function Company({ item }: { item: Item }) {
   return (
     <span className="company">
       <b aria-hidden="true" className={'mark mark-' + index}>
-        {initials}
+        {initials || '?'}
       </b>
       <span>
-        <strong>{item.company}</strong>
-        <small>{item.role}</small>
+        <strong>{item.company || 'Employer unknown'}</strong>
+        <small>{item.role || 'Role unknown'}</small>
       </span>
     </span>
   )

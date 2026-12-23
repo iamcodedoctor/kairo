@@ -125,7 +125,7 @@ def normalize(raw: bytes) -> Normalized:
                 line
                 for line in lines
                 if re.match(
-                    r"(?i)^(UID|SUMMARY|DTSTART|DTEND|STATUS|SEQUENCE|RECURRENCE-ID)[:;]",
+                    r"(?i)^(BEGIN|END|METHOD|UID|SUMMARY|DTSTART|DTEND|STATUS|SEQUENCE|RECURRENCE-ID|RRULE|RDATE|EXDATE|LOCATION|URL|X-ROUND|X-FORMAT)[:;]",
                     line,
                 )
             )

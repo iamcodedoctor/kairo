@@ -156,7 +156,7 @@
   padding: 8px 18px 8px 0;
   cursor: pointer;
 }
-.space-select svg:last-child {
+.space-select select + svg {
   pointer-events: none;
   position: absolute;
   right: 0;
@@ -878,3 +878,109 @@ body:has(dialog[open]) {
     padding: 12px 8px;
   }
 }
+
+.mail-activity {
+  padding: 14px;
+  margin: 10px 0;
+  background: #f3f7f4;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.mail-activity summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.mail-activity p {
+  margin: 12px 0;
+}
+.mail-activity fieldset {
+  border: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  margin: 10px 0 0;
+  padding: 0;
+}
+.mail-activity select {
+  color: inherit;
+  max-width: 100%;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.lead-list {
+  padding: 18px;
+  margin-bottom: 16px;
+}
+.lead-list > p, .mail-activity small {
+  display: block;
+  margin: 6px 0;
+  color: var(--muted);
+}
+.lead-list summary, .mail-activity summary {
+  cursor: pointer;
+  padding: 6px 0;
+}
+.mail-activity fieldset details {
+  width: 100%;
+}
+.mail-activity fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+.mail-activity fieldset input[type="checkbox"] {
+  width: auto;
+}
+
+.commitments fieldset {
+  border: 0;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+}
+.commitments article {
+  border: 1px solid var(--line);
+  background: #f6faf7;
+  margin: 12px 0;
+  border-radius: 12px;
+  padding: 14px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.commitments article.needs-attention { background: #fff7e7; border-color: #ead7ac; }
+.detail .commitments article header {
+  display: flex;
+  gap: 8px;
+  padding: 0;
+  align-items: center;
+  flex-wrap: wrap;
+  border: none;
+}
+.commitments article header span { margin-left: auto; font-weight: 600; font-size: 12px; }
+.commitments article :is(p, small, details, label) { margin: 9px 0; }
+.commitments summary { cursor: pointer; }
+.commit-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.detail .commit-actions button { font-size: 13px; padding: 7px 10px; }
+.detail .commitments label.keep-task { display: flex; align-items: center; }
+.detail .commitments input[type="checkbox"] { width: auto; }
+
+.mail-bridge {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:space-between;
+  align-items:center;
+  gap:.7rem;
+  border:1px solid #bed8ca;
+  border-radius:14px;
+  background:#edf7ef;
+  padding:1rem 1.2rem;
+  text-decoration:none;
+  color:#13563f;
+}
+.mail-bridge span {font-size:.9rem;color:var(--color-muted)}
+.mail-bridge:hover {border-color:var(--color-primary)}

@@ -1,6 +1,6 @@
 import uuid
 
-from django.test import Client, TransactionTestCase
+from django.test import Client, TransactionTestCase, override_settings
 
 from .models import User
 
@@ -40,3 +40,59 @@ class IsolationTests(TransactionTestCase):
         self.assertIn("no-store", response["Cache-Control"])
         self.assertEqual(a.delete(url, HTTP_X_CSRFTOKEN=token).status_code, 200)
         self.assertEqual(a.get(response["Location"]).status_code, 403)
+
+
+@override_settings(SIGNUP_ENABLED=True)
+class SignupTests(TransactionTestCase):
+    def setUp(self):
+        self.client = Client(enforce_csrf_checks=True)
+        session = self.client.get("/api/v1/session/").json()
+        self.assertTrue(session["signupEnabled"])
+        self.headers = {
+            "HTTP_X_CSRFTOKEN": session["csrfToken"],
+            "content_type": "application/json",
+        }
+        password = uuid.uuid4().hex
+        self.data = {
+            "username": "newuser",
+            "password1": password,
+            "password2": password,
+        }
+        self.url = "/api/v1/signup/"
+
+    def test_registration(self):
+        self.assertEqual(self.client.post(self.url, self.data).status_code, 403)
+        response = self.client.post(
+            self.url, {**self.data, "is_staff": True}, **self.headers
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertNotIn(self.data["password1"], response.content.decode())
+        user = User.objects.get(username="newuser")
+        self.assertFalse(user.is_staff or user.is_superuser)
+        self.assertFalse(self.client.get("/api/v1/session/").json()["authenticated"])
+        self.assertEqual(
+            self.client.post(self.url, self.data, **self.headers).status_code, 400
+        )
+        login = self.client.post(
+            "/api/v1/session/",
+            {"username": user.username, "password": self.data["password1"]},
+            **self.headers,
+        )
+        self.assertTrue(login.json()["authenticated"])
+
+    def test_password_validation(self):
+        for changes in (
+            {"password2": "mismatch"},
+            {"password1": "123", "password2": "123"},
+        ):
+            response = self.client.post(
+                self.url, {**self.data, **changes}, **self.headers
+            )
+            self.assertEqual(response.status_code, 400)
+        self.assertFalse(User.objects.filter(username="newuser").exists())
+
+    def test_disabled(self):
+        with override_settings(SIGNUP_ENABLED=False):
+            self.assertEqual(
+                self.client.post(self.url, self.data, **self.headers).status_code, 403
+            )

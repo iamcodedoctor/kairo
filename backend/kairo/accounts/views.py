@@ -1,4 +1,7 @@
+from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.forms import UserCreationForm
+from django.db import IntegrityError, transaction
 from django.middleware.csrf import get_token
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
@@ -10,12 +13,13 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 
-from .models import Preferences
+from .models import Preferences, User
 from .scope import owner_scope
 from .serializers import (
     LoginSerializer,
     PreferenceSerializer,
     SessionSerializer,
+    SignupSerializer,
     UserSerializer,
 )
 
@@ -39,6 +43,8 @@ class SessionView(APIView):
         return Response(
             {
                 "authenticated": user.is_authenticated,
+                "autoWorkers": getattr(settings, "AUTO_WORKERS", False),
+                "signupEnabled": getattr(settings, "SIGNUP_ENABLED", False),
                 "user": (UserSerializer(user).data if user.is_authenticated else None),
                 "csrfToken": get_token(request),
             }
@@ -85,6 +91,40 @@ class CurrentUserView(APIView):
 
     def get(self, request):
         return Response(UserSerializer(request.user).data)
+
+
+class SignupForm(UserCreationForm):
+    class Meta(UserCreationForm.Meta):
+        model = User
+        fields = ("username",)
+
+
+@method_decorator(never_cache, name="dispatch")
+@method_decorator(csrf_protect, name="dispatch")
+class SignupView(APIView):
+    permission_classes = (AllowAny,)
+    throttle_classes = (AnonRateThrottle,)
+
+    @extend_schema(request=SignupSerializer, responses={201: UserSerializer})
+    def post(self, request):
+        if (
+            not getattr(settings, "SIGNUP_ENABLED", False)
+            or request.user.is_authenticated
+        ):
+            return Response({"detail": "Registration is unavailable."}, status=403)
+        serializer = SignupSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        form = SignupForm(serializer.validated_data)
+        if not form.is_valid():
+            return Response({"detail": form.errors}, status=400)
+        try:
+            with transaction.atomic():
+                user = form.save()
+        except IntegrityError:
+            if not User.objects.filter(username=form.cleaned_data["username"]).exists():
+                raise
+            return Response({"detail": "Username already taken."}, status=409)
+        return Response(UserSerializer(user).data, status=201)
 
 
 class SettingsView(APIView):

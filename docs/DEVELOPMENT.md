@@ -16,7 +16,15 @@ uv run python manage.py createsuperuser
 uv run python manage.py runserver 127.0.0.1:8000
 ```
 
-In a second terminal run `cd frontend && npm ci && npm run dev`. Open http://127.0.0.1:5173. Create ordinary accounts through the development admin at http://127.0.0.1:8000/admin/. Public registration is disabled. For a remote shell, use the port forwarding examples in helper_commands.txt.
+In a second terminal run `cd frontend && npm ci && npm run dev`. Open http://127.0.0.1:5173. While signed out, choose **Create account** or open http://127.0.0.1:5173/signup. Registration is enabled only in development. Set `KAIRO_SIGNUP_ENABLED=False` to disable it locally. For a remote shell, use the port forwarding examples in helper_commands.txt.
+
+### Automatic local workers
+
+On Linux the normal development `runserver` starts a supervisor with debugging off. Keep Django running. Committed queue writes wake the supervisor through PostgreSQL notifications. A five-second fallback schedules due syncs, recovers expired leases, delivers completion events and starts eligible workers. Workers exit when idle. The supervisor reuses manual processes from the same backend directory and manages one Pub/Sub listener for active Google accounts. Set up subscriber credentials as described below. The 15-minute catch-up still works if Pub/Sub is unavailable.
+
+Connect Gmail in Settings. New connections automatically analyze the selected import window and new arrivals, create application cards and link follow-ups. **Gmail tracking** shows progress and lets you turn tracking off. Enabling tracking includes the selected history. Existing paused or disabled accounts stay that way. Local Ollama and the configured models must be available for inference. Pausing ingestion stops mailbox work. Pausing automation leaves sync active. The supervisor never starts the test sender.
+
+Set `KAIRO_AUTO_WORKERS=False` to use manual workers and the configured debug setting. The dedicated Gmail launcher manages its own processes. With automation disabled, `./infra/gmail-dev.sh --sync-only` can run alongside Django and Vite for one Kairo username. Production Compose continues to use explicit worker services.
 
 ## Application tracker
 
@@ -24,7 +32,52 @@ Use the two local editing terminals above with the existing Kairo login. No Gmai
 
 - **Demo workspace** appears in development for the owner of the frozen synthetic dataset. The initial 200 application previews and 100 review items are derived from provisional labels. Each row represents one email, so counts can include several messages about one application. Missing dates stay blank. Open a row to inspect its source email. Editing a preview stores an owner-specific override in PostgreSQL and leaves the benchmark unchanged.
 - **My applications** starts empty. Choose it before adding personal records. The workspace selector remembers the choice for the tab. Create applications, add notes and dates, or edit stages from the list, board or overview. Send an item to Review by changing its stage to Review. Archive removes it from active views. Restore brings it back.
-- The timeline records edits and stage changes. Full event reconstruction, linking multiple emails, merge and split, and automatic inbox processing are still pending.
+- The timeline records edits and stage changes. The separate timeline demo below also links multiple synthetic messages to one application.
+
+### Phase 3 timeline demo
+
+Use an existing development username. From the repository root run
+
+```bash
+cd backend
+uv run python manage.py migrate
+uv run python manage.py timeline_demo YOUR_USERNAME --extended
+```
+
+Refresh the tracker and choose **Demo workspace**. Search for Northstar Labs. The Platform Engineer record should show an acknowledgment and a later Interview invitation from different threads. The Product Designer record should remain Acknowledged. Expand an email in the timeline to inspect the synthetic text, message, thread and source revision. In **Review**, expand the rejection marked **Unclear candidacy**. Select a destination to preview the stage changes, cancel or confirm, then open the destination to undo the assignment. Unlink returns an email to Review. Dismissed messages remain expandable for undo. If the last evidence leaves an application without a manual stage, that record moves to Review.
+
+Rerunning the command preserves prior edits, dismissals and assignments. It creates persistent demo records and a disconnected synthetic mailbox for that user, even without a benchmark dataset. It never connects to Google, starts a worker or runs a model. The existing frozen previews and personal records are excluded from candidate matching. There is no write path from Gmail shadow classification.
+
+The optional `--extended` flag adds recruiter conversations and a two-fact update. On a fresh demo with no other records, expect nine messages, ten facts, four applications, one interested opportunity and one unassigned rejection. Cedar Systems stays under **Recruiter opportunities**. Ridge Studio converts once to Interview and retains the original outreach. River Tools advances from Acknowledged to Shortlisted within one message.
+
+To exercise reconciliation, expand the Northstar interview, choose **Split into a separate record** and preview the split. Use the destination selector on either record to merge the matching pair again. A merge moves the entire evidence set to the selected survivor. Resolve conflicting identifiers and manual fields first. Undo operates on the latest correction batch for that evidence. It preserves later independent events and refuses stale changes to the same evidence. Personal records and benchmark previews are outside this synthetic workflow.
+
+The deterministic rules support a bounded set of authored assertions and subject-plus-body notifications, with up to 20 assertion lines per message. Optional effective timestamps must have an offset. Otherwise the demo uses receipt time. Unknown formats do not write to the tracker. Explicit conflicts stay unassigned. Per-source ordinals prevent duplicate effects. Reprocessing a changed revision cannot silently replace a decision.
+
+Candidate lookup checks the owner, mailbox, employer, role, application ID, requisition, agency, recruiter and thread. The provisional retrieval limit is 25 candidates. Without a matching application ID, supporting thread or recruiter evidence must fall within 120 days. Terminal outcomes and reopening need stronger evidence. Gmail links are built only for available Google message references on the recorded revision. Verify navigation with a dedicated Google account in Phase 8.
+
+### Phase 4 commitments demo
+
+From the repository root, use an existing development username and run
+
+```bash
+cd backend
+uv run python manage.py migrate
+uv run python manage.py timeline_demo YOUR_USERNAME --commitments
+```
+
+This adds persistent synthetic records to **Demo workspace**. It uses the same disconnected mailbox as the Phase 3 command. It does not read Gmail, send messages, run inference or schedule external delivery. Rerunning the command preserves edits and the original dates, which are relative to the demo mailbox creation time.
+
+1. Find **Willow Works** in Applications. Open the engineering panel history to compare the original date and its replacement. Only the confirmed replacement can have reminder intents.
+2. Check the two timed requests and the references task with an ambiguous IST deadline. Open **Review**, choose that issue, edit the task and supply the actual IANA zone if known. Preview the revision and its reminder times before saving.
+3. Complete, dismiss or reopen a task. Check that application stage stays unchanged. Inspect the amended base range and the separate bonus in compensation history.
+4. Rerun the command. Confirm the revision history, assignment and manual changes are intact. On a fresh run, the five Willow Works emails yield eight revisions and six eligible reminder intents.
+
+Saved applications also support manual entries. Save the parent application before adding commitments. Use ISO dates or times, such as `2027-03-18` or `2027-03-18T14:00` with `America/New_York`. Exact timestamps can include an offset instead. The display zone in Settings never supplies missing source evidence. Dates without times have no timed reminders. Ambiguous or nonexistent local times need clarification.
+
+The [calendar reader](../backend/kairo/applications/schedules.py) handles bounded non-recurring textual VEVENTs, sequence changes, cancellations and explicit instance identifiers. It skips alarms and rejects unsupported recurrence rules. The [synthetic mail rules](../backend/kairo/applications/detail_mail.py) accept explicit task references and attributed pay statements. They do not parse documents or arbitrary free-form correspondence. An attachment-only offer needs review. Meeting links require a user click and must use HTTPS.
+
+[Reminder planning](../backend/kairo/applications/commitments.py) uses the proposed 24-hour and 1-hour offsets for confirmed appointments, and 24-hour and 2-hour offsets for exact task deadlines. At most one missed offset remains eligible within a live window. Reassignment, split, merge and undo keep revisions together and recompute eligibility. Delivery, device settings and quiet hours belong to Phase 7.
 
 ## Isolated HTTPS stack
 
@@ -92,7 +145,7 @@ The demo expects seven ready sources and one unrelated newsletter. Three message
 ### Implementation boundaries
 
 - `mailbox/providers.py` defines transport interfaces. `fakes.py` supplies the synthetic mailbox and a pull queue. The command reconstructs a deterministic fixture set for each job. Changes, dropped notifications and provider errors are injected in-process in tests.
-- `sync.py` saves a watch anchor before listing. Every page commits source references, work and checkpoint together. A change signal increments a counter and acknowledgment runs after commit. Cursor expiry triggers a new scan from the original authorized start. Run records preserve unfinished intervals and errors. The cursor describes discovery, independently of individual fetch results.
+- `sync.py` saves a watch anchor before listing. Gmail reads up to four metadata records concurrently. Each reference and its parse job commit together before the page checkpoint advances. Replaying a partial page reuses message IDs and revision keys. Three parsers can fetch and normalize mail while discovery continues. Interpretation starts on individual ready messages. Kairo serializes local Ollama requests across processes in this checkout. Authenticated browser tabs subscribe to `/api/v1/mailbox/events/` for refresh signals without any mail content. Polling covers dropped events. A change signal increments a counter and acknowledgment runs after commit. Cursor expiry triggers a new scan from the original authorized start. Run records preserve unfinished intervals and errors. The cursor describes discovery, independently of individual fetch results.
 - `processing.py` checks generation, lease, source revision and owner before recording outcomes. `parsing.py` handles common MIME, quotation and signature formats. Text from HTML and calendar fields remains untrusted. Unsupported files are flagged. Bulk promotion filtering is a conservative heuristic. The default launcher keeps model inference off.
 - To inspect the synthetic input in a Django shell, use `from kairo.mailbox.fakes import fixtures`, `from kairo.mailbox.parsing import normalize`, `from django.utils.timezone import now`, then `normalize(fixtures(now()).fetch("sent")[1])`. This shows the candidate reply separately from a quoted rejection.
 - The live adapter uses encrypted credentials, provider identity checks, bounded downloads, subscription routing and consent. Keep it separate from the fake identity namespace. Verify real calendar, attribution and history edge cases on an authorized test mailbox before trusting the live path.
@@ -149,8 +202,54 @@ The API uses the read-only Gmail scope. Ingestion pause invalidates outstanding 
 
 ### Optional Gmail shadow mode
 
-Use only the dedicated test mailbox. Complete the Gmail setup above, apply mailbox migration 0004 and make sure local Ollama has `qwen3:8b`. Stop any existing Gmail launcher, then run `./infra/gmail-dev.sh --shadow` from the project root. Enter the Kairo username and open [Settings](http://localhost:5173/settings) as that user. With automation unpaused, send a new synthetic invitation to the test mailbox and check the label counts after sync.
+Use only the dedicated test mailbox. Complete the Gmail setup above, apply mailbox migration 0005 and make sure local Ollama has `qwen3:8b`. Stop any existing Gmail launcher, then run `./infra/gmail-dev.sh --shadow` from the project root. Enter the Kairo username and open [Settings](http://localhost:5173/settings) as that user. With automation unpaused, send a new synthetic invitation to the test mailbox and check the label counts after sync.
 
 The separate worker fetches eligible messages again from Gmail. It may send the subject and parsed authored text of unrelated mail to local Ollama too. This includes eligible messages parsed during initial import. Previously parsed messages are skipped unless reprocessed. The job contains identifiers and revision information. The result stores a label, model and prompt version, plus evidence positions or a review reason when applicable. No email text is saved in the result. A review label creates no review task. No tracker records are changed.
 
 Press Ctrl+C and restart with `./infra/gmail-dev.sh` to disable inference. Unfinished work can resume the next time shadow mode starts.
+
+## Synthetic history replay
+
+On Senyu, start the development database if needed with `docker compose up -d --wait db`. From the project root run `./infra/eval-dev.sh` and enter the Kairo username owning the local synthetic batches. Forward port 5174 if using SSH. Sign in and open [Application histories](http://localhost:5174/evaluation/history) from AI evaluation or Applications. This launcher starts the local evaluation UI and API only.
+
+The private input directory is `secrets/mailbox-test/<owner UUID>/history-v1/`. The simulator files stay outside version control. A fresh clone needs the local fixtures. To generate the initial comparison from the backend directory, run the following with the synthetic owner's UUID in OWNER.
+
+```bash
+.venv/bin/python -m kairo.intelligence.evaluation.compare "../secrets/mailbox-test/$OWNER/history-v1"
+```
+
+The matcher reads visible text, timestamps, thread identifiers and seed flags from messages.json. It replays follow-ups against prior histories. The evaluator scores links against gold.json. The UI uses cards.json for display names and heuristic event labels for browsing. Multi-role originals have a single seeded card for the continuing role. New job creation and real calendar scheduling are outside this experiment.
+
+Choose **Rerun six comparisons** to refresh the scores using local Ollama with embeddinggemma, qwen3:8b and gpt-oss:20b. Scores exclude manual decisions. **Review queue** shows abstentions. Inspect the message, choose a candidate or another job and save. To reverse a decision, find the message on its new card and choose **Reset to replay**. Review decisions are stored separately by dataset digest and persist across replays. They change the displayed grouping only. They do not alter the gold labels or production records.
+
+## Live follow-up test on Senyu
+
+Run `./infra/gmail-dev.sh --followups` with PostgreSQL available. Enter the Kairo username that owns the completed batch and verified history fixtures. Forward port 5173 over SSH if necessary. Use [Follow-up test](http://localhost:5173/mailbox-test) on localhost. The launcher uses the existing Gmail callback and separate sender grant. The receiver must be the connected test inbox. The original sender must be available for browser consent. The 78 follow-ups are prewritten, including 38 replies. Message dates in the body are simulated.
+
+Expand any message to preview it. Verify both addresses before choosing **Authorize and send 78 emails**. Google approval starts actual delivery immediately. Closing the page or signing out does not pause the worker. Use the pause button and keep the launcher running to observe results. If stopped, the same command resumes an authorized run. If a parent is missing, check the test inbox and Spam. In an uncertain state check the exact marker in Sent before deciding whether to retry. A completed run cannot be sent again through this page.
+
+The separate private followups.json holds delivery checkpoints, temporary encrypted sender access until completion, recipient observations and predictions. The original batch and offline comparison are preserved. Do not share these files. The scorer operates only on matching sender, recipient, subject, content and run marker after Kairo sync has parsed the message. Transport markers are stripped before local inference. The scorer uses the actual recipient thread and previously selected links. It compares with expected links after prediction. It does not enable normal mailbox automation or update personal applications.
+
+The model roles are declared in backend/kairo/intelligence/models_local.py. Qwen3 8B prompt v2 classifies messages and proposes supported fields. Rules and EmbeddingGemma rank histories and GPT-OSS 20B decides unresolved links. The GUI reports link precision among assigned messages. Review and missing messages are separate. Latency includes sender submission, Gmail delivery, sync, observation and inference. Pub/Sub acknowledgments are mailbox signals and may include unrelated changes. A live run of this known dataset tests transport and integration. Accuracy on previously unseen mail still needs a separate evaluation.
+
+## Read-only Gmail preview
+
+For the owner of the completed synthetic follow-up run, launch `./infra/gmail-dev.sh --preview`. This starts sync, the subscriber and the interpretation worker without the sender or sender authorization route. Use [Gmail histories](http://localhost:5173/mailbox-test/history) to review the 25 seeded test jobs. Manual changes are isolated from the original scores, offline replay and personal applications. Use [Gmail preview](http://localhost:5173/gmail-preview) for a separate view of the latest 100 shadow decisions.
+
+For an isolated Kairo login with a dedicated authorized test inbox, run `./infra/gmail-dev.sh --shadow` instead. Select one day in Settings for a small initial test. Connecting imports eligible mail including sent and archived messages. Only one inbox may be connected per Kairo user. Keep personal mail on hold until retention, erasure, backup, Google policy and live recovery checks are complete.
+
+When automation is enabled, newly parsed messages are queued automatically, including initial imports. Earlier messages missing preview results can be queued in batches of up to 25. The live test and preview maintain separate results. The earlier-message count can include already scored test messages. Pausing automation defers new work and resuming processes deferred work. Pausing ingestion stops sync. Signing out does not stop workers.
+
+Qwen3 8B v2 classifies each eligible message locally. Review and unrelated decisions skip linking. Matching considers up to 25 recent non-demo applications and can re-read up to four earlier eligible messages in the same mailbox, prioritizing the current thread. EmbeddingGemma and keyword retrieval rank candidates. GPT-OSS 20B handles unresolved choices. The preview stores labels, evidence positions and suggested references, not raw bodies or embeddings. Preview alone leaves application records unchanged. See [Automatic Gmail tracking](#automatic-gmail-tracking) for the separate write switch. Out-of-order imports or missing context may leave a message without a suggestion.
+
+
+## Automatic Gmail tracking
+
+Use an authorized test mailbox. Apply migrations with `cd backend && .venv/bin/python manage.py migrate` after starting PostgreSQL. From the project root start `./infra/gmail-dev.sh --shadow`, or use `--preview` for the test owner with live follow-up history. Both use the same mailbox tracking preference. The Gmail grant remains read-only. This is a development feature and does not qualify the primary mailbox for use.
+
+1. In Settings, connect the test receiver and check that ingestion is active.
+2. Open [Gmail tracking](http://localhost:5173/gmail-preview) and select **Enable automatic tracking**. If analysis is paused, select **Resume and enable tracking** to resume deferred analysis and enable tracking together. The mailbox stores the activation time. Only eligible messages arriving from this point forward are automatically tracked. Turning tracking off invalidates outstanding write tickets. Changing or revoking the connection clears the preference.
+3. Use **My applications** for the persistent cards and **Review** to correct or dismiss unassigned events. Corrections use version checks and support undo. Gmail originals remain accessible by link. The test-history dashboard continues to show its separate seeded results.
+4. Earlier messages require explicit selection. **Analyze** queues up to 25 unprocessed messages for classification. **Track** rechecks up to 25 previously analyzed recruitment or review messages against the current tracker. The newest batch is queued oldest first. Context may be incomplete if earlier acknowledgments have not been imported.
+
+A clear incoming application receipt needs a supported company and position. Matching uses owner, mailbox, application IDs, thread, sender, timing and identity evidence. A model suggestion cannot by itself authorize an update. Competing records, conflicting suggestions, incomplete identities, rejections and uncertain schedules need review. Sent replies, outreach and unrelated mail do not create cards. Current automatic extraction supports selected English wording, explicit ISO times with offsets or UTC, single calendar events and selected annual base salary formats with currency codes. No email body is saved in a Gmail timeline event. Sender, role, company, identifiers, event coordinates, dates and supported commitment details are persistent personal data. Disabling tracking does not erase these records.

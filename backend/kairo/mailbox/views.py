@@ -7,7 +7,7 @@ from urllib.parse import urlencode
 
 from cryptography.exceptions import InvalidTag
 from django.conf import settings
-from django.db.models import Count
+from django.db.models import Count, Min, Q
 from django.shortcuts import redirect
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
@@ -17,7 +17,7 @@ from rest_framework.views import APIView
 
 from kairo.accounts.models import User
 from kairo.accounts.scope import owner_scope
-from kairo.work.models import Job, JobStatus
+from kairo.work.models import Job, JobQueue, JobStatus
 
 from . import google, interpretation
 from .models import Communication, Credential, Mailbox, SyncRun
@@ -105,7 +105,11 @@ def save_connection(owner, identity, days, data):
         box, created = Mailbox.objects.get_or_create(
             owner=owner,
             identity=identity,
-            defaults={"created_at": now, "start": now - timedelta(days=days)},
+            defaults={
+                "created_at": now,
+                "start": now - timedelta(days=days),
+                "tracking_since": now if interpretation.automatic() else None,
+            },
         )
         if not created:
             invalidate(box, State.DISCONNECTED)
@@ -127,6 +131,7 @@ def resume(owner, box):
         owner=owner, mailbox=box, state=Communication.State.PENDING
     ):
         queue_source(owner, box, source)
+    interpretation.resume_deferred(owner, box)
     schedule(owner=owner, force=True)
 
 
@@ -184,11 +189,22 @@ class StatusSerializer(serializers.Serializer):
     start = serializers.DateTimeField()
     watch_expires = serializers.DateTimeField(allow_null=True)
     stage = serializers.CharField()
+    sync_activity = serializers.ChoiceField(
+        choices=["idle", "queued", "running", "delayed"]
+    )
     error = serializers.CharField()
     recovering_history = serializers.BooleanField()
     counts = serializers.DictField(child=serializers.IntegerField())
     failures = serializers.IntegerField()
+    auto_workers = serializers.BooleanField()
     shadow_enabled = serializers.BooleanField()
+    tracking = serializers.BooleanField()
+    applications = serializers.IntegerField()
+    review = serializers.IntegerField()
+    linking = serializers.IntegerField()
+    analyzing = serializers.IntegerField()
+    parsing = serializers.IntegerField()
+    discovering = serializers.BooleanField()
     shadow_counts = serializers.DictField(child=serializers.IntegerField())
 
 
@@ -243,12 +259,42 @@ class MailboxView(APIView):
                 .values_list("shadow__label")
                 .annotate(total=Count("id"))
             )
-            failures = Job.objects.filter(
+            jobs = Job.objects.filter(
                 owner=request.user,
                 payload__mailbox=str(box.pk),
                 generation=box.generation,
-                status=JobStatus.FAILED,
-            ).count()
+            )
+            from kairo.applications.models import MailEvent
+
+            results = MailEvent.objects.filter(
+                owner=request.user, source__mailbox=box, dismissed=False
+            ).aggregate(
+                applications=Count("application", distinct=True),
+                linking=Count(
+                    "source", filter=Q(application__isnull=False), distinct=True
+                ),
+                review=Count("id", filter=Q(application__isnull=True)),
+            )
+            running = dict(
+                jobs.filter(status=JobStatus.RUNNING)
+                .values_list("job_type")
+                .annotate(n=Count("id"))
+            )
+            sync = jobs.filter(
+                queue=JobQueue.SYNC, status__in=[JobStatus.PENDING, JobStatus.RUNNING]
+            ).aggregate(
+                running=Count("id", filter=Q(status=JobStatus.RUNNING)),
+                oldest=Min("available_at", filter=Q(status=JobStatus.PENDING)),
+            )
+            activity = "idle"
+            if sync["running"]:
+                activity = "running"
+            elif sync["oldest"]:
+                activity = (
+                    "delayed"
+                    if timezone.now() - sync["oldest"] > timedelta(seconds=45)
+                    else "queued"
+                )
             return Response(
                 {
                     "state": box.state,
@@ -264,8 +310,15 @@ class MailboxView(APIView):
                     "error": run.error if run else "",
                     "recovering_history": bool(box.last_success and not box.cursor),
                     "counts": counts,
-                    "failures": failures,
-                    "shadow_enabled": interpretation.enabled(request.user),
+                    "failures": jobs.filter(status=JobStatus.FAILED).count(),
+                    "sync_activity": activity,
+                    **results,
+                    "tracking": box.tracking_since is not None,
+                    "discovering": bool(running.get("mailbox.sync")),
+                    "parsing": running.get("mailbox.fetch", 0),
+                    "analyzing": running.get("mailbox.interpret", 0),
+                    "auto_workers": getattr(settings, "AUTO_WORKERS", False),
+                    "shadow_enabled": interpretation.available(request.user),
                     "shadow_counts": shadow_counts,
                 }
             )
@@ -313,3 +366,158 @@ class MailboxView(APIView):
         if action == "disconnect" and (not data or not revoke(data)):
             return Response({"code": "revoke_manually"}, status=202)
         return Response(status=204)
+
+
+@extend_schema(exclude=True)
+class ShadowInbox(APIView):
+    def get(self, request):
+        from kairo.applications.models import MailEvent
+
+        from .shadow_links import applications
+
+        owner = request.user
+        if not interpretation.available(owner):
+            return Response(status=404)
+        with owner_scope(owner.pk):
+            box = Mailbox.objects.filter(
+                owner=owner, identity__startswith="google:", state=State.ACTIVE
+            ).first()
+            if not box:
+                return Response(status=409)
+            ready = Communication.objects.filter(
+                owner=owner, mailbox=box, state="ready"
+            )
+            recent = list(
+                ready.filter(shadow__state="done").order_by("-received_at", "-pk")[:100]
+            )
+            labels = {
+                "job/" + str(r.pk): r.company + " · " + r.role
+                for r in applications(owner)
+            }
+            labels.update(
+                {
+                    "mail/" + str(r.pk): "Email · "
+                    + r.received_at.strftime("%b %d, %H:%M UTC")
+                    + " · "
+                    + r.shadow["label"]
+                    for r in recent
+                }
+            )
+            events = {
+                e.source_id: e
+                for e in MailEvent.objects.filter(
+                    owner=owner, source__mailbox=box, source__in=recent
+                ).select_related("application")
+            }
+            rows = []
+            for r in recent:
+                event = events.get(r.pk)
+                link = r.shadow.get("link", {})
+                rows.append(
+                    {
+                        "at": r.received_at,
+                        "tracking": (
+                            "Dismissed"
+                            if event.dismissed
+                            else "Recorded"
+                            if event.application_id
+                            else "Review"
+                        )
+                        if event
+                        else r.shadow.get("tracking"),
+                        "detail": (event.reason or event.stage) if event else "",
+                        "card": str(event.application_id)
+                        if event and event.application_id
+                        else None,
+                        "id": str(r.pk),
+                        "gmail": r.message_id,
+                        "label": r.shadow["label"],
+                        "reason": link.get(
+                            "reason", r.shadow.get("reason", "Classification only")
+                        ),
+                        "target": labels.get(link.get("target")),
+                        "candidates": link.get("candidates", 0),
+                        "model": link.get("model_used", False),
+                    }
+                )
+            return Response(
+                {
+                    "rows": rows,
+                    "automatic": interpretation.automatic(),
+                    "completed": ready.filter(shadow__state="done").count(),
+                    "total": ready.count(),
+                    "paused": box.automation_paused,
+                    "tracking": box.tracking_since is not None,
+                    "eligible": interpretation.trackable(ready).count(),
+                    "pending": ready.filter(shadow__state="pending").count(),
+                    "deferred": ready.filter(shadow__state="deferred").count(),
+                    "unprocessed": ready.filter(shadow__isnull=True).count(),
+                },
+                headers={"Cache-Control": "no-store"},
+            )
+
+    def post(self, request):
+        owner = request.user
+        if not interpretation.available(owner):
+            return Response(status=404)
+        actions = (
+            "scan",
+            "enable_tracking",
+            "resume_tracking",
+            "disable_tracking",
+            "track_previous",
+        )
+        if not any(request.data == {"action": a} for a in actions):
+            return Response(status=400)
+        with owner_scope(owner.pk):
+            User.objects.select_for_update().get(pk=owner.pk, is_active=True)
+            box = (
+                Mailbox.objects.select_for_update()
+                .filter(
+                    owner=owner,
+                    identity__startswith="google:",
+                    state=State.ACTIVE,
+                )
+                .first()
+            )
+            if not box:
+                return Response(status=409)
+            action = request.data["action"]
+            if action == "resume_tracking":
+                if not box.automation_paused:
+                    return Response(status=409)
+                box.automation_paused = False
+                box.tracking_since = box.tracking_since or timezone.now()
+                box.save(update_fields=["tracking_since", "automation_paused"])
+                interpretation.resume_deferred(owner, box)
+                return Response({"tracking": True})
+            if action in {"enable_tracking", "disable_tracking"}:
+                if action == "enable_tracking":
+                    if box.automation_paused:
+                        return Response(status=409)
+                    box.tracking_since = box.tracking_since or timezone.now()
+                else:
+                    box.tracking_since = None
+                box.save(update_fields=["tracking_since"])
+                return Response({"tracking": bool(box.tracking_since)})
+            if box.automation_paused:
+                return Response(status=409)
+            ready = Communication.objects.filter(
+                owner=owner, mailbox=box, state="ready"
+            )
+            if action == "track_previous":
+                if not box.tracking_since:
+                    return Response(status=409)
+                ready = interpretation.trackable(ready)
+            else:
+                ready = ready.filter(shadow__isnull=True)
+            rows = list(ready.order_by("-received_at", "-pk")[:25])
+            for row in reversed(rows):
+                interpretation.queue(
+                    owner,
+                    box,
+                    row,
+                    requested=True,
+                    include_earlier=action == "track_previous",
+                )
+        return Response({"queued": len(rows)}, status=202)

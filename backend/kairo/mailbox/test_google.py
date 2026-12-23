@@ -3,6 +3,7 @@
 import base64
 import json
 import secrets
+from datetime import timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
@@ -14,6 +15,7 @@ from django.utils import timezone
 
 from kairo.accounts.models import User
 from kairo.accounts.scope import owner_scope
+from kairo.work.models import Job, JobStatus
 
 from . import google
 from .management.commands.runsubscriber import Pull, route
@@ -113,6 +115,33 @@ class GoogleTests(TransactionTestCase):
         self.assertEqual(self.client.get(self.local).status_code, 204)
         with owner_scope(other.pk):
             self.assertFalse(Credential.objects.exists())
+
+    def test_automatic_connection_tracks_selected_history(self):
+        with self.settings(AUTO_WORKERS=True, SHADOW_OWNER=""):
+            save_connection(self.owner, self.identity, 7, self.tokens)
+            with owner_scope(self.owner.pk):
+                box = Mailbox.objects.get(owner=self.owner)
+                self.assertEqual(box.tracking_since, box.created_at)
+                self.assertEqual(box.start, box.created_at - timedelta(days=7))
+                self.assertFalse(box.automation_paused)
+
+    def test_manual_sync_activity(self):
+        save_connection(self.owner, self.identity, 7, self.tokens)
+        self.assertEqual(
+            self.client.post(self.local, {"action": "sync"}).status_code, 204
+        )
+        self.assertEqual(self.client.get(self.local).json()["sync_activity"], "queued")
+        with owner_scope(self.owner.pk):
+            jobs = Job.objects.filter(owner=self.owner, job_type="mailbox.sync")
+            jobs.update(available_at=timezone.now() - timedelta(minutes=1))
+        self.assertEqual(self.client.get(self.local).json()["sync_activity"], "delayed")
+        with owner_scope(self.owner.pk):
+            jobs.update(
+                status=JobStatus.RUNNING,
+                lease_token=secrets.token_hex(16),
+                lease_expires_at=timezone.now() + timedelta(minutes=1),
+            )
+        self.assertEqual(self.client.get(self.local).json()["sync_activity"], "running")
 
     def test_wrong_state(self):
         args = self.connect()

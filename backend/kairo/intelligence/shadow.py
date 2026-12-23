@@ -5,10 +5,10 @@ import requests
 from kairo.work.recovery import RetryLater
 
 from .classifier import guarded, predict
+from .extraction import invitation_spans, multiple_roles
+from .models_local import CLASSIFIER as MODEL
+from .models_local import PROMPT
 from .ollama import fields, local_client, review_reason
-
-MODEL = "qwen3:8b"
-PROMPT = "v2"
 
 
 def interpret(mail, *, sent):
@@ -41,6 +41,8 @@ def interpret(mail, *, sent):
         return review("ambiguous_or_unsupported")
     if label == "unrelated":
         return {**meta, "label": label}
+    if multiple_roles(row):
+        return review("multiple_roles")
     spans = {}
     for key in ("company", "role", "evidence"):
         value = prediction[key]
@@ -51,4 +53,10 @@ def interpret(mail, *, sent):
             if start >= 0:
                 spans[key] = [part, start, start + len(value)]
                 break
-    return {**meta, "label": label, "spans": spans}
+    result = {**meta, "label": label, "spans": spans}
+    if label == "interview":
+        facts = invitation_spans(row, prediction)
+        if facts:
+            spans.update(facts)
+            result["proposal"] = {"stage": "Interview", "extractor": "invitation-v1"}
+    return result

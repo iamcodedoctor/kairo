@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from kairo.accounts.models import User
 from kairo.accounts.scope import owner_scope, scoped
+from kairo.work.events import notify
 from kairo.work.models import JobQueue
 from kairo.work.services import enqueue_job
 
@@ -107,6 +108,8 @@ def invalidate(box, state):
     defer(box)
     box.generation += 1
     box.state = state
+    if state in (State.DISCONNECTED, State.REVOKED):
+        box.tracking_since = None
     box.watch_expires = None
     box.renewed_at = None
     box.save()
@@ -134,6 +137,7 @@ def receive(*, owner, mailbox_id, subscription: Subscription, hint):
         owner__is_active=True,
     ).update(dirty=F("dirty") + 1)
     if changed:
+        notify(owner.pk, "progress", wake=True)
         transaction.on_commit(lambda: subscription.acknowledge(hint.ack_id))
     return bool(changed)
 
@@ -280,6 +284,22 @@ def step(*, owner, mailbox_id, provider: MailProvider, rescan=False, guard=None)
             page = provider.listing(run.start, run.end, run.page)
         else:
             page = provider.history(run.anchor, run.page)
+        # Publish every Gmail reference immediately. On interruption the page
+        # replays against the same unique message IDs and revision work keys.
+        if page.stream is not None:
+            for ref in page.stream:
+                with owner_scope(owner.pk):
+                    current = lock(owner, box)
+                    if guard:
+                        guard()
+                    if not SyncRun.objects.filter(
+                        pk=run.pk,
+                        stage=run.stage,
+                        pages=run.pages,
+                        restarts=run.restarts,
+                    ).exists():
+                        return False
+                    record(owner, current, run, ref)
     except Revoked:
         with owner_scope(owner.pk):
             current = lock(owner, box)

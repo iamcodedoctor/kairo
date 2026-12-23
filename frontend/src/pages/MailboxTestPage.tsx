@@ -3,7 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import type { components } from '../lib/schema'
 
+import FollowupRun, {type Run} from './FollowupRun'
 type Batch = {
+  live?:Run
   recipient: string
   sender: string
   connected: boolean
@@ -49,7 +51,7 @@ export default function MailboxTestPage() {
       const response = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRFToken': session?.csrfToken ?? '' },
-        body: JSON.stringify({ action, sender, marker: data?.marker, batchId: data?.batchId, size }),
+        body: JSON.stringify({ action, sender, marker: data?.marker, batchId: data?.batchId, size:data?.live?data.total:size }),
       })
       if (response.status === 400) throw new Error('Use a different Gmail address from the recipient.')
       if (!response.ok) throw new Error('Check the Gmail connection and refresh this page.')
@@ -65,6 +67,7 @@ export default function MailboxTestPage() {
   )
   const resume = data?.status === 'reauthorize'
   const failed = new URLSearchParams(window.location.search).get('auth') === 'failed'
+  if(data?.live)return <FollowupRun run={data.live} {...data} failed={failed||control.isError||batch.isError} busy={control.isPending} act={action=>control.mutate({action,sender:data.sender})}/>
   return <section className="page">
     <Link to="/settings">← Settings</Link>
     <h1>Mailbox test</h1>

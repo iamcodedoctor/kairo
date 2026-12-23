@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom"
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiGet } from '../lib/api'
@@ -160,6 +161,7 @@ export default function EvaluationPage() {
   return (
     <section className="page evaluation">
       <h1>AI evaluation</h1>
+      <Link to="/evaluation/history">Explore application histories →</Link>
       <p>300 synthetic emails · Provisional labels · Local Ollama</p>
       <form
         className="card"

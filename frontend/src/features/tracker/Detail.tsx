@@ -1,13 +1,16 @@
+import Commitments from './Commitments'
+import { MailActivity } from './MailActivity'
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Archive, ArchiveRestore, Check, History, Mail, X } from 'lucide-react'
 import { dateText, useTracker, type Item, type Stage, type Collection } from './data'
 
 export default function Detail({ item, close }: { item: Item | null; close: () => void }) {
-  const { owner, csrf, demo, stages } = useTracker()
+  const { owner, csrf, demo, stages, claims } = useTracker()
   const dialog = useRef<HTMLDialogElement>(null)
   const form = useRef<HTMLFormElement>(null)
   const cache = useQueryClient()
+  const [openedVersion] = useState(item?.version)
   const [dirty, setDirty] = useState(false)
   const [stage, setStage] = useState<Stage>(item?.stage ?? 'Applied')
   useEffect(() => {
@@ -23,7 +26,7 @@ export default function Detail({ item, close }: { item: Item | null; close: () =
         stage,
         applied: values.applied || null,
         archived: archive,
-        ...(item ? { version: item.version } : { demo }),
+        ...(item ? { version: openedVersion } : { demo }),
       }
       const response = await fetch('/api/v1/applications/' + (item ? item.id + '/' : ''), {
         method: item ? 'PUT' : 'POST',
@@ -43,6 +46,7 @@ export default function Detail({ item, close }: { item: Item | null; close: () =
         (old) =>
           old && { ...old, records: [saved, ...old.records.filter((r) => r.id !== saved.id)] },
       )
+      void cache.invalidateQueries({ queryKey: ['applications', owner] })
       close()
     },
   })
@@ -102,10 +106,10 @@ export default function Detail({ item, close }: { item: Item | null; close: () =
               belong in the tracker.
             </p>
           )}
+          <small>Enter a company, a role, or both. Leave unknown details blank.</small>
           <label>
-            Company
+            Company or employer
             <input
-              required
               pattern=".*\S.*"
               maxLength={160}
               name="company"
@@ -114,9 +118,8 @@ export default function Detail({ item, close }: { item: Item | null; close: () =
             />
           </label>
           <label>
-            Role
+            Role (optional)
             <input
-              required
               pattern=".*\S.*"
               maxLength={160}
               name="role"
@@ -152,12 +155,29 @@ export default function Detail({ item, close }: { item: Item | null; close: () =
               defaultValue={item?.notes}
             />
           </label>
+          {item && item.version > 0 && (
+            <Commitments
+              id={item.id}
+              close={close}
+              disabled={dirty || save.isPending || item.archived}
+            />
+          )}
           {item && (
             <section className="activity">
               <h3>
                 <History size={18} />
                 Timeline
               </h3>
+              {claims
+                .filter((c) => c.application_id === item.id)
+                .map((c) => (
+                  <MailActivity
+                    key={c.id}
+                    claim={c}
+                    disabled={dirty || save.isPending}
+                    close={close}
+                  />
+                ))}
               {item.history
                 .slice()
                 .reverse()

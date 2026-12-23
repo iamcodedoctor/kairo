@@ -1,5 +1,6 @@
 """Transport-neutral types. Provider identities and history cursors are opaque."""
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
@@ -40,6 +41,7 @@ class Page:
     items: tuple[Reference, ...]
     next_token: str = ""
     cursor: str = ""
+    stream: Iterable[Reference] | None = None
 
 
 @dataclass(frozen=True, slots=True)

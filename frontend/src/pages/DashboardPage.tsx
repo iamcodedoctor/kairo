@@ -16,12 +16,18 @@ import { Company, Heading, Rows } from '../features/tracker/Shared'
 
 const colors = ['#146653', '#ceb566', '#75b6ac', '#9a97d7', '#8ca94f', '#d7dfdd']
 export default function DashboardPage() {
-  const { items, demo, error, loading, refresh } = useTracker()
+  const { items, zone, priorities, claims, opportunities, demo, error, loading, refresh } =
+    useTracker()
   const [selected, select] = useState<Item | null | undefined>()
   if (error) return <button onClick={refresh}>Could not load your dashboard. Retry</button>
   if (loading) return <p role="status">Loading dashboard…</p>
   const apps = items.filter((i) => !i.archived && i.stage !== 'Review').sort(recent)
   const review = items.filter((i) => !i.archived && i.stage === 'Review').sort(recent)
+  const issues = priorities.filter((p) => p.issue)
+  const upcoming = priorities
+    .filter((p) => !p.issue)
+    .sort((a, b) => (a.instant ?? 'z').localeCompare(b.instant ?? 'z'))
+  const pending = claims.filter((c) => !c.application_id && !c.dismissed)
   const stats = [
     { label: 'Applications', icon: BriefcaseBusiness, stage: '', value: apps.length },
     {
@@ -62,7 +68,7 @@ export default function DashboardPage() {
         title="Job search overview"
         subtitle={
           demo
-            ? 'Synthetic email samples · One record per message, before matching.'
+            ? 'Synthetic applications, opportunities and email previews.'
             : 'Your applications and next steps at a glance.'
         }
         add={() => select(null)}
@@ -118,14 +124,30 @@ export default function DashboardPage() {
         <section className="panel">
           <header>
             <h2>
-              Needs review <small>{review.length}</small>
+              Needs review <small>{review.length + pending.length + issues.length}</small>
             </h2>
             <Link to="/review">
               View all <ArrowRight size={15} />
             </Link>
           </header>
-          {review.length ? (
-            review.slice(0, 3).map((item) => (
+          {issues.slice(0, 3).map((p, i) => (
+            <button key={i} className="review-row" onClick={() => select(p.item)}>
+              <span>
+                {p.title} · {p.issue}
+              </span>
+              <ChevronRight size={17} />
+            </button>
+          ))}
+          {pending.slice(0, Math.max(0, 3 - issues.length)).map((c) => (
+            <Link key={c.id} className="review-row" to="/review">
+              <span>
+                {c.stage} · {c.reason}
+              </span>
+              <ChevronRight size={17} />
+            </Link>
+          ))}
+          {review.length || pending.length || issues.length ? (
+            review.slice(0, Math.max(0, 3 - pending.length - issues.length)).map((item) => (
               <button key={item.id} className="review-row" onClick={() => select(item)}>
                 <Company item={item} />
                 <ChevronRight size={17} />
@@ -140,6 +162,35 @@ export default function DashboardPage() {
           )}
         </section>
       </div>
+      {upcoming.length > 0 && (
+        <section className="panel">
+          <header>
+            <h2>Appointments and tasks</h2>
+          </header>
+          {upcoming.slice(0, 5).map((p, i) => (
+            <button key={i} className="review-row" onClick={() => select(p.item)}>
+              <span>
+                {p.item.company} · {p.title}
+                <small>
+                  {p.status}
+                  {p.instant
+                    ? ' · ' +
+                      new Date(p.instant).toLocaleString(undefined, { timeZone: zone }) +
+                      ' ' +
+                      zone
+                    : ''}
+                </small>
+              </span>
+              <ChevronRight size={17} />
+            </button>
+          ))}
+        </section>
+      )}
+      {opportunities.length > 0 && (
+        <Link className="review-row" to="/applications">
+          Recruiter opportunities · {opportunities.length} <ChevronRight size={17} />
+        </Link>
+      )}
       <section className="panel">
         <header>
           <h2>{apps.some((i) => i.updated) ? 'Recently updated' : 'Applications'}</h2>

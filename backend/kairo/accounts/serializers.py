@@ -21,7 +21,19 @@ class LoginSerializer(serializers.Serializer):
     )
 
 
+class SignupSerializer(serializers.Serializer):
+    username = serializers.CharField(max_length=150)
+    password1 = serializers.CharField(
+        write_only=True, trim_whitespace=False, max_length=1024
+    )
+    password2 = serializers.CharField(
+        write_only=True, trim_whitespace=False, max_length=1024
+    )
+
+
 class SessionSerializer(serializers.Serializer):
+    autoWorkers = serializers.BooleanField(required=False)
+    signupEnabled = serializers.BooleanField(required=False)
     authenticated = serializers.BooleanField()
     user = UserSerializer(allow_null=True)
     csrfToken = serializers.CharField()

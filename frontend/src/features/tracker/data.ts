@@ -5,6 +5,10 @@ export type Collection = components['schemas']['Collection']
 export type Item = components['schemas']['Record']
 export type Stage = Item['stage']
 export type Context = {
+  zone: string
+  priorities: (Collection['priorities'][number] & { item: Item })[]
+  opportunities: Collection['opportunities']
+  claims: Collection['claims']
   items: Item[]
   stages: Stage[]
   demo: boolean
@@ -12,6 +16,7 @@ export type Context = {
   owner: string
   loading: boolean
   error: boolean
+  personal: () => void
   refresh: () => void
 }
 export const useTracker = () => useOutletContext<Context>()

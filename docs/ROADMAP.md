@@ -74,28 +74,30 @@ The [Google test launch](DEVELOPMENT.md#gmail-integration-test-on-senyu) yielded
 
 **Exit.** Interrupt each page and cursor boundary, restart, then expire the cursor. Recover available messages without duplicate work effects. Show unresolved gaps, failed jobs and last success accurately. Revocation blocks further reads. Reconnecting a different mailbox never inherits old progress.
 
-### Phase 3 — Make the timeline authoritative
+### Phase 3 — Make the timeline authoritative · Complete for synthetic intake
 
 - [x] Add [manual application tracking and synthetic previews](DEVELOPMENT.md#application-tracker), overview, list, board, review queue, archive, version checks and owner-scoped edit history.
 
-- [ ] Build process, party, identifier, evidence, event, correction and review migrations. Add manual create, edit, archive, timeline and evidence views. Render partial information honestly.
-- [ ] Automatically create or update an application when evidence supports a unique outcome. Link each event to the original Gmail message. Use thread history and retrieve related applications across threads by application ID, employer, role and timing. Test two concurrent roles at one employer. Leave conflicting matches unassigned for optional review without blocking other mail.
-- [ ] Preserve manual corrections on replay and use corrected links in future retrieval. Verify undo and reassignment without requiring per-message approval.
-- [ ] Implement BL-04 matching and BL-05 conversion with explicit evidence first. Cover agencies, several roles, new attempts, cross-thread links, recently closed records, conflicting IDs and unassigned evidence.
-- [ ] Implement event families and BL-07 transition guards as pure functions. Use table-driven cases for active, parallel, terminal, reopened and user-corrected states. Vary receipt order independently of effective time.
-- [ ] Build atomic command handling with owner serialization, stale version checks, scoped manual overrides, review grouping and effect dependencies. Add impact preview, approve/edit/reject/dismiss, reassign, unlink, merge, split and compensating undo.
-- [ ] Add a deterministic acknowledgment path from a synthetic source through the same validator. Race two creation attempts and a simultaneous manual correction.
+- [x] Verify [one synthetic interview invitation](../PROGRESS.md#2026-12-19--first-shadow-interview-proposal) in shadow mode with exact field positions, an optional application ID and a source revision.
+- [x] Build process, party, identifier, evidence, event, correction and review migrations. Add manual create, edit, archive, timeline and evidence views. Render partial information honestly.
+- [x] Automatically create or update an application when evidence supports a unique outcome. Link each event to the original Gmail message. Use thread history and retrieve related applications across threads by application ID, employer, role and timing. Test two concurrent roles at one employer. Leave conflicting matches unassigned for optional review without blocking other mail.
+- [x] Preserve manual corrections on replay and use corrected links in future retrieval. Verify undo and reassignment without requiring per-message approval.
+- [x] Implement BL-04 matching and BL-05 conversion with explicit evidence first. Cover agencies, several roles, new attempts, cross-thread links, recently closed records, conflicting IDs and unassigned evidence.
+- [x] Implement event families and BL-07 transition guards as pure functions. Use table-driven cases for active, parallel, terminal, reopened and user-corrected states. Vary receipt order independently of effective time.
+- [x] Build atomic command handling with owner serialization, stale version checks, scoped manual overrides, review grouping and effect dependencies. Add impact preview, approve/edit/reject/dismiss, reassign, unlink, merge, split and compensating undo.
+- [x] Add a [deterministic synthetic path](DEVELOPMENT.md#phase-3-timeline-demo) for acknowledgments and invitations through a shared validator. Race creation attempts, duplicate delivery and a manual correction. Check cross-thread association, held rejection, replay, reassignment and undo.
+- [x] Extend validated intake beyond the synthetic templates, including independent effective dates, multiple facts per message and corrected candidate associations. Keep shadow classification separate until qualified.
 
-**Exit.** Demonstrate a single evidence-backed acknowledgment, a correctly linked new thread and a held ambiguous rejection. Replay preserves user changes. Undo retains independent later events. Verify these scenarios without Ollama.
+**Exit verified 2026-12-19.** The [extended demo](DEVELOPMENT.md#phase-3-timeline-demo) and [regression cases](../backend/kairo/applications/test_timeline.py) cover a single evidence-backed acknowledgment, a correctly linked new thread and a held ambiguous rejection. Replay preserves user changes. Undo retains independent later events. These checks run without Ollama. Gmail link construction uses synthetic provider IDs in tests. Real mailbox navigation and live processing remain deferred to Phase 8.
 
-### Phase 4 — Track commitments independently of stage
+### Phase 4 — Track commitments independently of stage · Complete for synthetic intake and manual records
 
-- [ ] Add safe textual calendar parsing, appointment identities, tentative alternatives, revision history, links, locations, rounds, cancellation and elapsed status. Test daylight-saving gaps, overlaps and unknown zones.
-- [ ] Implement task identity, deadline revisions, explicit sent-message fulfillment, completion, dismissal, reopening and derived overdue. Retain continuing obligations on terminal transitions.
-- [ ] Store attributed compensation statements, ranges, periods, components, conditions and amendments. Distinguish offer receipt, acceptance, negotiation and hiring confirmation.
-- [ ] Add detail panels, manual edits and review previews. Generate and invalidate reminder intents with a test clock. Extend merge, reassignment and reversal tests to every dependent entity.
+- [x] Add safe textual calendar parsing, appointment identities, tentative alternatives, revision history, links, locations, rounds, cancellation and elapsed status. Test daylight-saving gaps, overlaps and unknown zones.
+- [x] Implement task identity, deadline revisions, explicit sent-message fulfillment, completion, dismissal, reopening and derived overdue. Retain continuing obligations on terminal transitions.
+- [x] Store attributed compensation statements, ranges, periods, components, conditions and amendments. Distinguish offer receipt, acceptance, negotiation and hiring confirmation.
+- [x] Add detail panels, manual edits and review previews. Generate and invalidate reminder intents with a test clock. Extend merge, reassignment and reversal tests to every dependent entity.
 
-**Exit.** Replay an old invitation after a reschedule. Only the new revision remains active. Two pending tasks coexist. A passed deadline changes urgency only. An attachment-only offer or unclear zone exposes missing evidence.
+**Exit verified 2026-12-19.** The [commitments demo](DEVELOPMENT.md#phase-4-commitments-demo) and [controlled-clock tests](../backend/kairo/applications/test_commitments.py) cover replay after rescheduling. Only the new revision remains active. Two pending tasks coexist. A passed deadline changes urgency only. An attachment-only offer or unclear zone exposes missing evidence.
 
 ### Phase 5 — Evaluate intelligence in shadow mode
 

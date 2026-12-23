@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import type { Collection, Context, Stage } from '../features/tracker/data'
 import type { components } from '../lib/schema'
+import { useMailboxEvents } from '../lib/useMailboxEvents'
 import { apiGet } from '../lib/api'
 import './AppLayout.css'
 import '../features/tracker/tracker.css'
@@ -25,7 +26,10 @@ const nav = [
   { label: 'Review', path: '/review', icon: Inbox },
   { label: 'Archive', path: '/archive', icon: Archive },
 ]
-const tools = [
+const workspaceTools = (tracking: boolean) => [
+  ...(tracking
+    ? [{ label: 'Gmail tracking', path: '/gmail-preview', icon: Mail }]
+    : []),
   ...(import.meta.env.VITE_EVALUATION === '1'
     ? [{ label: 'AI evaluation', path: '/evaluation', icon: FlaskConical }]
     : []),
@@ -36,24 +40,43 @@ const tools = [
 ]
 export default function AppLayout() {
   const session = useQueryClient().getQueryData<components['schemas']['Session']>(['session'])!
+  const tracking = !!session.autoWorkers || import.meta.env.VITE_SHADOW === '1'
+  const tools = workspaceTools(tracking)
   const owner = session.user!.id
+  useMailboxEvents(owner, tracking)
   const key = 'kairo:workspace:' + owner
   const [workspace, setWorkspace] = useState(() => sessionStorage.getItem(key) ?? '')
   const query = useQuery({
     queryKey: ['applications', owner],
+    refetchInterval: tracking ? 15000 : false,
     queryFn: ({ signal }) => apiGet<Collection>('/applications/', signal),
   })
   const demo = !!query.data?.demo_available && workspace !== 'personal'
   const items = query.data?.records.filter((i) => i.demo === demo) ?? []
-  const count = items.filter((i) => !i.archived && i.stage === 'Review').length
+  const claims = query.data?.claims?.filter((c) => c.demo === demo) ?? []
+  const opportunities = demo ? (query.data?.opportunities ?? []) : []
+  const records = new Map(items.map((i) => [i.id, i]))
+  const priorities = (query.data?.priorities ?? []).flatMap((p) => {
+    const item = records.get(p.application)
+    return item ? [{ ...p, item }] : []
+  })
+  const count =
+    priorities.filter((p) => p.issue).length +
+    claims.filter((c) => !c.application_id && !c.dismissed).length +
+    items.filter((i) => !i.archived && i.stage === 'Review').length
   const context: Context = {
+    zone: query.data?.zone ?? 'UTC',
     items,
+    claims,
+    opportunities,
+    priorities,
     stages: (query.data?.stages ?? []) as Stage[],
     owner,
     demo,
     csrf: session.csrfToken,
     loading: query.isPending,
     error: query.isError,
+    personal:()=>{setWorkspace('personal');sessionStorage.setItem(key,'personal')},
     refresh: () => void query.refetch(),
   }
   return (

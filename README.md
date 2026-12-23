@@ -8,7 +8,7 @@ Rather than requiring users to manually maintain an application tracker, Kairo o
 
 ## Project status
 
-**Phase 1 foundation verified with synthetic data. Phase 2 is in progress. The first [Gmail import](docs/DEVELOPMENT.md#gmail-integration-test-on-senyu) parsed 14 messages. A subsequent [live test](PROGRESS.md) verified 100 synthetic messages and Pub/Sub acknowledgments. Disruptive recovery tests remain open.**
+**Phase 5 is in development.** Phases 3 and 4 have passed synthetic and manual checks. The [history dashboard](docs/DEVELOPMENT.md#synthetic-history-replay) compares six ways to link follow-ups to seeded applications. The [live Gmail test](PROGRESS.md) verified 100 synthetic messages and Pub/Sub acknowledgments. Recovery checks and live automation qualification remain open.
 
 Kairo is Project 001 in a practical software engineering initiative focused on building, deploying and operating production-quality applications. Its initial release is intended for personal use on **Senyu**, a self-hosted Ubuntu server, with multi-user isolation designed in from the beginning.
 
@@ -16,7 +16,7 @@ The product requirements have been accepted by the project owner; the domain spe
 
 ## AI evaluation and model choice
 
-**Qwen3 8B with prompt v2 and two rules is the development baseline.** The team used 150 synthetic emails to compare models, 75 to select a configuration and 75 for a final check. The selected configuration matched 63 of 75 test labels with a verifiable quote (84%). Median inference took 0.88 seconds on Senyu. Two messages covering multiple roles were reduced to a single offer. Automated recruitment updates remain disabled.
+**Qwen3 8B with prompt v2 and two rules is the development baseline.** The team used 150 synthetic emails to compare models, 75 to select a configuration and 75 for a final check. The selected configuration matched 63 of 75 test labels with a verifiable quote (84%). Median inference took 0.88 seconds on Senyu. Two messages covering multiple roles were reduced to a single offer. Automatic tracking is off by default.
 
 See [how we evaluated and chose the baseline](docs/evaluations/README.md), [the dashboard and reproduction steps](docs/evaluations/MAILBOX.md) and [saved scores, prompts and confusion matrices](docs/evaluations/mailbox-v1.json). Reading these files requires no inference.
 
@@ -24,7 +24,9 @@ See [how we evaluated and chose the baseline](docs/evaluations/README.md), [the 
 
 [Desktop preview](docs/images/overview.png) · [Mobile preview](docs/images/overview-mobile.png) · [Launch instructions](docs/DEVELOPMENT.md#application-tracker)
 
-The Phase 3 tracker supports manual application entry, notes, stage changes, edit history, review, archive and restore. In development, the owner of the synthetic benchmark can explore the 300 messages separately from personal applications. A preview corresponds to one message. Cross-message matching, automatic Gmail interpretation and retrieval-augmented generation remain future work.
+The Phase 3 tracker supports manual application entry, notes, stage changes, edit history, review, archive and restore. In development, the owner of the synthetic benchmark can explore the 300 messages separately from personal applications. A preview corresponds to one message. The separate [timeline demo](docs/DEVELOPMENT.md#phase-3-timeline-demo) matches synthetic messages across threads, tracks opportunities, and supports review, split, merge and undo. [Automatic Gmail tracking](docs/DEVELOPMENT.md#automatic-gmail-tracking) can create cards from supported acknowledgments and apply verified follow-ups to existing histories. Uncertain associations go to Review.
+
+The [Phase 4 commitments demo](docs/DEVELOPMENT.md#phase-4-commitments-demo) adds interview revisions, task deadlines, compensation history and reminder planning. Open a saved application to add or edit these manually.
 
 ## Core capabilities
 
@@ -83,7 +85,7 @@ This illustrates product behavior, not a finalized service architecture or proce
 | [REQUIREMENTS.md](docs/REQUIREMENTS.md) | Product scope, functional and non-functional requirements, acceptance criteria and constraints | Accepted baseline; proposed policy targets remain reviewable |
 | [BUSINESS_LOGIC.md](docs/BUSINESS_LOGIC.md) | Domain rules, entity resolution, lifecycle management, automation and edge cases | Draft prepared for architecture planning |
 | [Architecture.md](docs/Architecture.md) | System design, interfaces and operations | MVP stack selected |
-| [ROADMAP.md](docs/ROADMAP.md) | Development sequence, manual checks and release gates | Phase 1 next |
+| [ROADMAP.md](docs/ROADMAP.md) | Development sequence, manual checks and release gates | Phase 5 underway |
 | README.md | Project overview and developer entry point | Initial version |
 
 Read the requirements and business logic before making architectural or implementation decisions. Significant changes should be reflected in the relevant authoritative document rather than silently introduced in code.

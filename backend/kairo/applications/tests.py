@@ -79,9 +79,17 @@ class TrackerTests(TransactionTestCase):
         self.assertEqual(self.client.get(URL).json()["records"], [])
         self.assertEqual(
             self.client.post(
-                URL, {**DATA, "role": ""}, content_type="application/json"
+                URL,
+                {**DATA, "role": "", "company": ""},
+                content_type="application/json",
             ).status_code,
             400,
         )
+        for key in ("role", "company"):
+            partial = self.client.post(
+                URL, {**DATA, key: ""}, content_type="application/json"
+            )
+            self.assertEqual(partial.status_code, 201)
+            self.assertEqual(partial.json()[key], "")
         self.client.logout()
         self.assertEqual(self.client.get(URL).status_code, 403)

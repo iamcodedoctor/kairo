@@ -9,7 +9,7 @@ from kairo.work.models import Job, JobStatus
 from kairo.work.recovery import RetryLater
 from kairo.work.services import JobLeaseLostError
 
-from . import interpretation
+from . import interpretation, shadow_links
 from .fakes import fixtures
 from .google import Gmail
 from .models import Communication, Mailbox
@@ -113,7 +113,7 @@ def read_source(provider, source):
 def shadow_source(context, owner, box):
     current = lock(owner, box)
     verify_claim(context, locked=True)
-    if current.automation_paused or not interpretation.enabled(owner):
+    if current.automation_paused or not interpretation.available(owner):
         raise Inactive
     source = Communication.objects.filter(
         owner=owner,
@@ -145,9 +145,55 @@ def process_shadow(context, owner, box, provider):
         with owner_scope(owner.pk):
             shadow_source(context, owner, box)
         prediction = interpret(mail, sent="SENT" in ref.labels)
+        if box.identity.startswith("google:"):
+
+            def read_prior(old):
+                with owner_scope(owner.pk):
+                    shadow_source(context, owner, box)
+                    if not Communication.objects.filter(
+                        pk=old.pk,
+                        owner=owner,
+                        mailbox=box,
+                        revision=old.revision,
+                        state="ready",
+                        shadow__state="done",
+                    ).exists():
+                        return None
+                disposition, earlier, _ = read_source(provider, old)
+                return earlier if disposition == Disposition.READY else None
+
+            try:
+                prediction["link"] = shadow_links.suggest(
+                    owner, box, source, mail, prediction, read_prior
+                )
+            except Revoked:
+                with owner_scope(owner.pk):
+                    current, _ = shadow_source(context, owner, box)
+                    invalidate(current, Mailbox.State.REVOKED)
+                return
     with owner_scope(owner.pk):
-        _, source = shadow_source(context, owner, box)
+        current, source = shadow_source(context, owner, box)
         if result == Disposition.READY:
+            if (
+                current.tracking_since
+                and box.identity.startswith("google:")
+                and source.shadow.get("tracking") == current.tracking_since.isoformat()
+            ):
+                from kairo.applications.gmail import track
+
+                prediction["tracking"] = track(
+                    owner,
+                    source,
+                    mail,
+                    prediction,
+                    sent=source.sent or "SENT" in ref.labels,
+                )
+            # Bind only after rechecking owner, mailbox, revision and queue ticket.
+            if "proposal" in prediction:
+                prediction["proposal"]["source"] = {
+                    "id": str(source.pk),
+                    "revision": source.revision,
+                }
             source.shadow = {"state": "done", **prediction}
             source.save(update_fields=["shadow"])
         else:

@@ -22,7 +22,12 @@ failure = None
 def work(folder, model, suite, prompt):
     global active, failure
     try:
-        run(folder, model, suite, prompt)
+        if suite == "histories":
+            from .compare import compare
+
+            compare(folder / "history-v1")
+        else:
+            run(folder, model, suite, prompt)
     except Exception as exc:  # noqa: BLE001
         failure = type(exc).__name__
         logging.getLogger(__name__).warning("Local evaluation stopped (%s)", failure)
@@ -87,3 +92,45 @@ class Evaluation(APIView):
                 target=work, args=(self.folder,), kwargs=args, daemon=True
             ).start()
         return Response(status=202)
+
+
+@extend_schema(exclude=True)
+class HistoryBoard(Evaluation):
+    def render_board(self, change=None):
+        from .board import board
+
+        try:
+            data = board(self.folder / "history-v1", change)
+        except (OSError, ValueError, KeyError):
+            return Response(
+                {"detail": "Run the local history comparison first."}, status=409
+            )
+        if data is None:
+            return Response(
+                {"detail": "History changed. Refresh before saving."}, status=409
+            )
+        data.update(running=bool(active), failure=failure)
+        return Response(data, headers={"Cache-Control": "no-store"})
+
+    def get(self, request):
+        return self.render_board()
+
+    def post(self, request):
+        global active, failure
+        if request.data == {"action": "replay"}:
+            with guard:
+                if active:
+                    return Response(status=409)
+                active = {
+                    "model": "Comparison",
+                    "suite": "histories",
+                    "prompt": "hybrid",
+                }
+                failure = None
+                threading.Thread(
+                    target=work, args=(self.folder,), kwargs=active, daemon=True
+                ).start()
+            return Response(status=202)
+        if not isinstance(request.data, dict):
+            return Response(status=400)
+        return self.render_board(request.data)

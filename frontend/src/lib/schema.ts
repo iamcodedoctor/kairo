@@ -36,6 +36,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/applications/{id}/commitments/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["applications_commitments_retrieve"];
+        put?: never;
+        post: operations["applications_commitments_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/applications/events/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["applications_events_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health/": {
         parameters: {
             query?: never;
@@ -196,6 +228,22 @@ export interface paths {
         patch: operations["settings_partial_update"];
         trace?: never;
     };
+    "/api/v1/signup/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["signup_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -220,7 +268,42 @@ export interface components {
             archived: boolean;
             version: number;
         };
+        Claim: {
+            family: string;
+            agency: string;
+            recruiter: string;
+            requisition: string;
+            /** Format: date-time */
+            recorded: string | null;
+            /** Format: date-time */
+            received: string;
+            readonly available: boolean;
+            readonly gmail: string;
+            readonly demo: boolean;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            application_id: string | null;
+            version: number;
+            /** Format: date-time */
+            effective: string;
+            company: string;
+            role: string;
+            identifier: string;
+            stage: string;
+            reason: string;
+            dismissed: boolean;
+            can_undo: boolean;
+            message: string;
+            readonly body: string;
+            thread: string;
+            revision: number;
+        };
         Collection: {
+            zone: string;
+            priorities: components["schemas"]["Priority"][];
+            opportunities: components["schemas"]["Opportunity"][];
+            claims: components["schemas"]["Claim"][];
             stages: string[];
             demo_available: boolean;
             records: components["schemas"]["Record"][];
@@ -232,6 +315,22 @@ export interface components {
         Control: {
             action: components["schemas"]["ActionEnum"];
         };
+        /**
+         * @description * `Applied` - Applied
+         *     * `Acknowledged` - Acknowledged
+         *     * `Shortlisted` - Shortlisted
+         *     * `Assessment` - Assessment
+         *     * `Interview` - Interview
+         *     * `HR Discussion` - HR Discussion
+         *     * `Negotiation` - Negotiation
+         *     * `Offer Received` - Offer Received
+         *     * `Hired` - Hired
+         *     * `Rejected` - Rejected
+         *     * `Withdrawn` - Withdrawn
+         *     * `Closed` - Closed
+         * @enum {string}
+         */
+        CorrectedStageEnum: "Applied" | "Acknowledged" | "Shortlisted" | "Assessment" | "Interview" | "HR Discussion" | "Negotiation" | "Offer Received" | "Hired" | "Rejected" | "Withdrawn" | "Closed";
         Create: {
             company: string;
             role: string;
@@ -241,6 +340,59 @@ export interface components {
             notes: string;
             archived: boolean;
             demo: boolean;
+        };
+        Current: {
+            /** Format: uuid */
+            id: string;
+            data: components["schemas"]["DetailData"];
+            status: string;
+            issue: string;
+            /** Format: date-time */
+            instant: string | null;
+            reminders: string[];
+            history: components["schemas"]["Revision"][];
+        };
+        Decision: {
+            operation: components["schemas"]["OperationEnum"];
+            version: number;
+            corrected_stage?: components["schemas"]["CorrectedStageEnum"];
+            selected?: string[];
+            /** Format: uuid */
+            target?: string;
+            versions?: {
+                [key: string]: number;
+            };
+        };
+        DetailData: {
+            kind: components["schemas"]["KindEnum"];
+            title: string;
+            status: string;
+            start?: string;
+            end?: string;
+            zone?: string;
+            end_zone?: string;
+            alternatives?: string[];
+            link?: string;
+            location?: string;
+            format?: string;
+            round?: string;
+            requester?: string;
+            continuing?: boolean;
+            component?: string;
+            currency?: string;
+            low?: string;
+            high?: string;
+            period?: string;
+            conditions?: string;
+            readonly wording: string;
+        };
+        Edit: {
+            version: number;
+            /** Format: uuid */
+            revision?: string;
+            data: components["schemas"]["DetailData"];
+            /** @default false */
+            commit: boolean;
         };
         Entry: {
             /** Format: date-time */
@@ -255,6 +407,12 @@ export interface components {
         Health: {
             status: string;
         };
+        Impact: {
+            versions: {
+                [key: string]: number;
+            };
+            changes: string[];
+        };
         Job: {
             /** Format: uuid */
             readonly id: string;
@@ -266,6 +424,13 @@ export interface components {
             /** Format: date-time */
             finished_at?: string | null;
         };
+        /**
+         * @description * `appointment` - appointment
+         *     * `task` - task
+         *     * `terms` - terms
+         * @enum {string}
+         */
+        KindEnum: "appointment" | "task" | "terms";
         Link: {
             /** Format: uri */
             url: string;
@@ -281,11 +446,48 @@ export interface components {
             /** Format: date-time */
             oldest: string;
         };
+        /**
+         * @description * `assign` - assign
+         *     * `approve` - approve
+         *     * `edit` - edit
+         *     * `create` - create
+         *     * `merge` - merge
+         *     * `split` - split
+         *     * `reject` - reject
+         *     * `unlink` - unlink
+         *     * `dismiss` - dismiss
+         *     * `undo` - undo
+         * @enum {string}
+         */
+        OperationEnum: "assign" | "approve" | "edit" | "create" | "merge" | "split" | "reject" | "unlink" | "dismiss" | "undo";
+        Opportunity: {
+            /** Format: uuid */
+            id: string;
+            company: string;
+            role: string;
+            opportunity: string;
+            version: number;
+            history: components["schemas"]["Entry"][];
+        };
+        Panel: {
+            version: number;
+            zone: string;
+            entries: components["schemas"]["Current"][];
+        };
         PatchedPreference: {
             time_zone?: string;
         };
         Preference: {
             time_zone: string;
+        };
+        Priority: {
+            /** Format: uuid */
+            application: string;
+            title: string;
+            status: string;
+            issue: string;
+            /** Format: date-time */
+            instant: string | null;
         };
         Record: {
             company: string;
@@ -299,15 +501,33 @@ export interface components {
             /** Format: uuid */
             id: string;
             demo: boolean;
+            timeline_managed: boolean;
             /** Format: date-time */
             updated: string | null;
             history: components["schemas"]["Entry"][];
             evidence: components["schemas"]["Evidence"] | null;
         };
+        Revision: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            effective: string;
+            manual: boolean;
+            /** Format: uuid */
+            event_id: string | null;
+            data: components["schemas"]["DetailData"];
+        };
         Session: {
+            autoWorkers?: boolean;
+            signupEnabled?: boolean;
             authenticated: boolean;
             user: components["schemas"]["User"] | null;
             csrfToken: string;
+        };
+        Signup: {
+            username: string;
+            password1: string;
+            password2: string;
         };
         /**
          * @description * `Applied` - Applied
@@ -336,13 +556,22 @@ export interface components {
             /** Format: date-time */
             watch_expires: string | null;
             stage: string;
+            sync_activity: components["schemas"]["SyncActivityEnum"];
             error: string;
             recovering_history: boolean;
             counts: {
                 [key: string]: number;
             };
             failures: number;
+            auto_workers: boolean;
             shadow_enabled: boolean;
+            tracking: boolean;
+            applications: number;
+            review: number;
+            linking: number;
+            analyzing: number;
+            parsing: number;
+            discovering: boolean;
             shadow_counts: {
                 [key: string]: number;
             };
@@ -356,6 +585,14 @@ export interface components {
          * @enum {string}
          */
         StatusEnum: "pending" | "running" | "succeeded" | "failed" | "cancelled";
+        /**
+         * @description * `idle` - idle
+         *     * `queued` - queued
+         *     * `running` - running
+         *     * `delayed` - delayed
+         * @enum {string}
+         */
+        SyncActivityEnum: "idle" | "queued" | "running" | "delayed";
         TestInput: {
             /** @default 0 */
             delay: number;
@@ -449,6 +686,81 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Record"];
+                };
+            };
+        };
+    };
+    applications_commitments_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Panel"];
+                };
+            };
+        };
+    };
+    applications_commitments_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Edit"];
+                "application/x-www-form-urlencoded": components["schemas"]["Edit"];
+                "multipart/form-data": components["schemas"]["Edit"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Panel"];
+                };
+            };
+        };
+    };
+    applications_events_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Decision"];
+                "application/x-www-form-urlencoded": components["schemas"]["Decision"];
+                "multipart/form-data": components["schemas"]["Decision"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Impact"];
                 };
             };
         };
@@ -754,6 +1066,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Preference"];
+                };
+            };
+        };
+    };
+    signup_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Signup"];
+                "application/x-www-form-urlencoded": components["schemas"]["Signup"];
+                "multipart/form-data": components["schemas"]["Signup"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
                 };
             };
         };

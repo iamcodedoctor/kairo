@@ -10,6 +10,7 @@ from django.utils import timezone
 from kairo.accounts.models import User
 from kairo.accounts.scope import scoped
 
+from .events import notify
 from .models import Job, JobQueue, JobStatus, Outbox
 
 DEFAULT_LEASE_SECONDS = 300
@@ -114,6 +115,8 @@ def enqueue_job(
             "An existing job has different parameters for this work key."
         )
 
+    if created:
+        notify(owner.pk, "progress", wake=True)
     return job, created
 
 
@@ -199,9 +202,13 @@ def complete_job(
     ):
         raise JobLeaseLostError("Owner unavailable.")
     try:
-        Job.objects.select_for_update().only("id").get(
-            id=job_id,
-            owner=owner,
+        job = (
+            Job.objects.select_for_update()
+            .only("id", "queue")
+            .get(
+                id=job_id,
+                owner=owner,
+            )
         )
     except Job.DoesNotExist:
         raise JobLeaseLostError(
@@ -230,3 +237,4 @@ def complete_job(
         )
 
     Outbox.objects.create(owner=owner, job_id=job_id)
+    notify(owner.pk, "results" if job.queue == JobQueue.INTERPRETATION else "progress")

@@ -1,5 +1,6 @@
 """Local proposal generation. No persistence or action dispatch."""
 
+import fcntl
 import json
 import re
 
@@ -118,7 +119,16 @@ def classify(client, model, data):
     return validate(result["message"]["content"], data)
 
 
+class LocalInferenceSession(requests.Session):
+    """One local inference request across Kairo threads and processes."""
+
+    def send(self, request, **kwargs):
+        with open(__file__) as slot:
+            fcntl.flock(slot, fcntl.LOCK_EX)
+            return super().send(request, **kwargs)
+
+
 def local_client():
-    client = requests.Session()
+    client = LocalInferenceSession()
     client.trust_env = False
     return client
