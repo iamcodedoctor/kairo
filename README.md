@@ -4,7 +4,7 @@
 
 Kairo reads Gmail with your permission, connects follow-ups to the right role, and brings interviews, tasks and offers into one dashboard. It runs locally on Linux or Windows with WSL 2.
 
-**Phase 1 complete** · [Run the demo](#run-the-demo) · [Screenshot tour](docs/TOUR.md) · [Connect Gmail](docs/GMAIL.md) · [Architecture](docs/Architecture.md) · [Release notes](PROGRESS.md)
+[Run the demo](#run-the-demo) · [Screenshot tour](docs/TOUR.md) · [Connect Gmail](docs/GMAIL.md) · [Architecture](docs/Architecture.md) · [Release notes](PROGRESS.md)
 
 ![Kairo showing five active applications, two interviews, one offer and upcoming tasks in the synthetic demo](docs/images/overview.png)
 
