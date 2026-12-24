@@ -1,6 +1,6 @@
 # Local setup and operation
 
-[First installation](../README.md#run-the-demo) · [Gmail](GMAIL.md) · [Screenshot tour](TOUR.md)
+[Deploy and test a live Gmail account](DEPLOYMENT.md) · [First installation](../README.md#run-the-demo) · [Gmail](GMAIL.md) · [Screenshot tour](TOUR.md)
 
 ## Choose a setup
 

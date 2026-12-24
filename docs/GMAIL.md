@@ -1,6 +1,6 @@
 # Optional Gmail setup
 
-[Run the demo first](../README.md#run-the-demo) · [Local setup](DEVELOPMENT.md) · [How matching works](Architecture.md)
+[Deploy and test a live Gmail account](DEPLOYMENT.md) · [Run the demo first](../README.md#run-the-demo) · [Local setup](DEVELOPMENT.md) · [How matching works](Architecture.md)
 
 Use the ordinary Linux or WSL development servers and a dedicated Gmail test account. The synthetic demo and manual tracker need none of the following services.
 

@@ -25,6 +25,10 @@ If Kairo can’t tell which application an email belongs to, it puts the message
 | [Settings](docs/images/settings.png) | Choose an import window, connect a test mailbox and set the display time zone. |
 | [Mobile overview](docs/images/overview-mobile.png) | Check upcoming tasks and interview counts on a narrow screen. |
 
+## Deploy with a live Gmail account
+
+Follow the [deployment guide](docs/DEPLOYMENT.md) to configure Google OAuth, mailbox encryption, Pub/Sub and Ollama. It includes a test email and the application card you should see after sync. For automatic tracking, use Linux or WSL with PostgreSQL in Docker. The optional all-container setup supports Gmail ingestion and manual tracking.
+
 ## Run the demo
 
 The included synthetic inbox works **without a Google account, Ollama or a GPU**. The demo exercises matching, timeline updates and schedule revisions using fixed messages. Gmail ingestion and model inference are separate options.
