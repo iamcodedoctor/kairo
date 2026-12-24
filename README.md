@@ -8,13 +8,15 @@ Kairo reads Gmail with your permission, connects follow-ups to the right role, a
 
 ![Kairo showing five active applications, two interviews, one offer and upcoming tasks in the synthetic demo](docs/images/overview.png)
 
-## One company, two roles
+## How it works
 
-You apply for two roles at Northstar Labs. An interview invitation arrives in a new email thread for the Platform Engineer role. A rejection arrives later with no role or application ID.
+1. **Connect Gmail** in Settings and choose how far back Kairo should look. You can also add applications by hand.
+2. **Apply for jobs as usual.** When a confirmation or interview invitation arrives, Kairo can create an application and update its status as replies come in.
+3. **Check Overview** to see upcoming interviews, tasks and deadlines. Open any application to see its email history.
 
-Kairo advances **Platform Engineer** to Interview, keeps **Product Designer** at Acknowledged and leaves the ambiguous rejection in **Needs attention**. Open the timeline to see the messages behind each decision.
+If Kairo can’t tell which application an email belongs to, it puts the message in **Needs attention** so you can decide.
 
-[![Two Northstar Labs applications with separate stages and the Platform Engineer timeline open](docs/images/timeline.png)](docs/TOUR.md)
+[![Application details with notes, upcoming tasks and an email timeline](docs/images/timeline.png)](docs/TOUR.md)
 
 | Explore | What to look for |
 | --- | --- |
@@ -74,25 +76,6 @@ uv run --frozen python manage.py timeline_demo demo --extended --commitments
 Refresh [Overview](http://localhost:5173/) and select **Demo workspace** in the workspace menu. On a fresh account, expect **5 applications, 2 interviews and 1 offer**. Open Willow Works to see a rescheduled interview and revised compensation. Rerunning the demo preserves prior edits.
 
 Stop both development servers with Ctrl+C and run `docker compose stop db` from the repository root. [Restart instructions, local HTTPS and troubleshooting](docs/DEVELOPMENT.md) are in the setup guide.
-
-## How it works
-
-```mermaid
-flowchart LR
-    G[Read-only Gmail] --> Q[PostgreSQL job queue]
-    Q --> M[MIME and calendar parser]
-    M --> E[Evidence checks and local AI]
-    D[Synthetic demo] --> T[Timeline rules]
-    E --> T
-    T --> A[Applications and commitments]
-    T --> R[Review]
-    R -->|User correction| A
-```
-
-- **React and TypeScript** present the same records in the dashboard, list, board and timeline.
-- **Django REST Framework and PostgreSQL** handle accounts, owner-scoped queries, background jobs and transactional updates.
-- **Gmail and Pub/Sub** provide read-only mail access and change notifications. The [Gmail guide](docs/GMAIL.md) covers OAuth, local model setup and the first sync.
-- **Ollama** runs Qwen3 for classification, EmbeddingGemma for candidate retrieval and GPT-OSS for ambiguous matches. Supported messages can create a card even when the first email is an interview invitation.
 
 ## Evaluation
 
