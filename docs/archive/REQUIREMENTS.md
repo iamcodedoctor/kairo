@@ -1,9 +1,11 @@
+> **Historical reference** · These notes use the original development milestones and host configuration. See the [Phase 1 release](../../README.md) for current features and setup.
+
 # Kairo — Product Requirements
 
 **Version:** 0.1 · Accepted product baseline<br>
 **Date:** 2026-12-14  
 **Status:** Accepted for planning and development. Unresolved policy targets remain provisional<br>
-**Companion documents:** [Business logic](BUSINESS_LOGIC.md), [Architecture](Architecture.md), [Roadmap](ROADMAP.md), [README](../README.md)
+**Companion documents:** [Business logic](BUSINESS_LOGIC.md), [Architecture](Architecture.md), [Roadmap](ROADMAP.md), [README](../../README.md)
 
 ## 1. Purpose and vision
 

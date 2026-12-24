@@ -1,10 +1,12 @@
+> **Historical reference** · These notes use the original development milestones and host configuration. See the [Phase 1 release](../../README.md) for current features and setup.
+
 # Kairo development roadmap
 
 Private Senyu MVP · Development sequence · 2026-12-14
 
 [Product scope](REQUIREMENTS.md) · [Domain rules](BUSINESS_LOGIC.md) · [Technical design](Architecture.md)
 
-The first release should take a user from Gmail consent to a trustworthy timeline, actionable mobile reminders and recoverable private records. **The release gate covers the whole workflow.** **Phase 1 verified with synthetic data. Phase 2 has completed a first live import. Remaining live Gmail checks are deferred to Phase 8 after development. Synthetic Phase 5 experiments are underway.** See [verification evidence](../PROGRESS.md) and [setup](DEVELOPMENT.md).
+The first release should take a user from Gmail consent to a trustworthy timeline, actionable mobile reminders and recoverable private records. **The release gate covers the whole workflow.** **Phase 1 verified with synthetic data. Phase 2 has completed a first live import. Remaining live Gmail checks are deferred to Phase 8 after development. Synthetic Phase 5 experiments are underway.** See [verification evidence](PROGRESS.md) and [setup](DEVELOPMENT.md).
 
 Use phases as dependency gates. Each produces a demonstrable result and tests that remain in subsequent runs. The owner implements core logic and approves policy decisions. Codex can support repository work, fixtures, debugging and review. Estimate dates after measuring delivery of the first end-to-end sync slice and confirming available development time.
 
@@ -46,7 +48,7 @@ Testing is manual-first. Use the scenario IDs below as a checklist and record br
 
 ### Phase 1 — Build the repository foundation
 
-[Track steps 1.1–1.12 in the development log](../PROGRESS.md#phase-1-progress)
+[Track steps 1.1–1.12 in the development log](PROGRESS.md#phase-1-progress)
 
 - [x] Separate development and deployment Compose projects, volumes, credentials and hostnames. Start development on loopback.
 - [ ] Before device testing verify LAN HTTPS and Android trust. Check Ollama port access before sending private content. Choose an off-host backup destination before live data.
@@ -78,7 +80,7 @@ The [Google test launch](DEVELOPMENT.md#gmail-integration-test-on-senyu) yielded
 
 - [x] Add [manual application tracking and synthetic previews](DEVELOPMENT.md#application-tracker), overview, list, board, review queue, archive, version checks and owner-scoped edit history.
 
-- [x] Verify [one synthetic interview invitation](../PROGRESS.md#2026-12-19--first-shadow-interview-proposal) in shadow mode with exact field positions, an optional application ID and a source revision.
+- [x] Verify [one synthetic interview invitation](PROGRESS.md#2026-12-19--first-shadow-interview-proposal) in shadow mode with exact field positions, an optional application ID and a source revision.
 - [x] Build process, party, identifier, evidence, event, correction and review migrations. Add manual create, edit, archive, timeline and evidence views. Render partial information honestly.
 - [x] Automatically create or update an application when evidence supports a unique outcome. Link each event to the original Gmail message. Use thread history and retrieve related applications across threads by application ID, employer, role and timing. Test two concurrent roles at one employer. Leave conflicting matches unassigned for optional review without blocking other mail.
 - [x] Preserve manual corrections on replay and use corrected links in future retrieval. Verify undo and reassignment without requiring per-message approval.
@@ -88,7 +90,7 @@ The [Google test launch](DEVELOPMENT.md#gmail-integration-test-on-senyu) yielded
 - [x] Add a [deterministic synthetic path](DEVELOPMENT.md#phase-3-timeline-demo) for acknowledgments and invitations through a shared validator. Race creation attempts, duplicate delivery and a manual correction. Check cross-thread association, held rejection, replay, reassignment and undo.
 - [x] Extend validated intake beyond the synthetic templates, including independent effective dates, multiple facts per message and corrected candidate associations. Keep shadow classification separate until qualified.
 
-**Exit verified 2026-12-19.** The [extended demo](DEVELOPMENT.md#phase-3-timeline-demo) and [regression cases](../backend/kairo/applications/test_timeline.py) cover a single evidence-backed acknowledgment, a correctly linked new thread and a held ambiguous rejection. Replay preserves user changes. Undo retains independent later events. These checks run without Ollama. Gmail link construction uses synthetic provider IDs in tests. Real mailbox navigation and live processing remain deferred to Phase 8.
+**Exit verified 2026-12-19.** The [extended demo](DEVELOPMENT.md#phase-3-timeline-demo) and [regression cases](../../backend/kairo/applications/test_timeline.py) cover a single evidence-backed acknowledgment, a correctly linked new thread and a held ambiguous rejection. Replay preserves user changes. Undo retains independent later events. These checks run without Ollama. Gmail link construction uses synthetic provider IDs in tests. Real mailbox navigation and live processing remain deferred to Phase 8.
 
 ### Phase 4 — Track commitments independently of stage · Complete for synthetic intake and manual records
 
@@ -97,16 +99,16 @@ The [Google test launch](DEVELOPMENT.md#gmail-integration-test-on-senyu) yielded
 - [x] Store attributed compensation statements, ranges, periods, components, conditions and amendments. Distinguish offer receipt, acceptance, negotiation and hiring confirmation.
 - [x] Add detail panels, manual edits and review previews. Generate and invalidate reminder intents with a test clock. Extend merge, reassignment and reversal tests to every dependent entity.
 
-**Exit verified 2026-12-19.** The [commitments demo](DEVELOPMENT.md#phase-4-commitments-demo) and [controlled-clock tests](../backend/kairo/applications/test_commitments.py) cover replay after rescheduling. Only the new revision remains active. Two pending tasks coexist. A passed deadline changes urgency only. An attachment-only offer or unclear zone exposes missing evidence.
+**Exit verified 2026-12-19.** The [commitments demo](DEVELOPMENT.md#phase-4-commitments-demo) and [controlled-clock tests](../../backend/kairo/applications/test_commitments.py) cover replay after rescheduling. Only the new revision remains active. Two pending tasks coexist. A passed deadline changes urgency only. An attachment-only offer or unclear zone exposes missing evidence.
 
 ### Phase 5 — Evaluate intelligence in shadow mode
 
-- [x] Run the initial local Qwen3 4B experiment on synthetic parsed mail. See [results and commands](evaluations/README.md). No access to real mail or domain writes.
-- [x] Compare Qwen3 4B, Qwen3 8B and GPT-OSS 20B on the [300-message synthetic benchmark](evaluations/MAILBOX.md). Capture strict evidence checks, provisional extraction results, latency and errors in the evaluation dashboard.
+- [x] Run the initial local Qwen3 4B experiment on synthetic parsed mail. See [results and commands](../evaluations/README.md). No access to real mail or domain writes.
+- [x] Compare Qwen3 4B, Qwen3 8B and GPT-OSS 20B on the [300-message synthetic benchmark](../evaluations/MAILBOX.md). Capture strict evidence checks, provisional extraction results, latency and errors in the evaluation dashboard.
 - [ ] Independently review labels, expand negative and assessment examples, and test role-specific outcomes on new held-out messages. Two multi-role test cases still produced a single offer.
 - [ ] Establish a rules-only discovery baseline including digests, personalized outreach, templated mail, mixed claims, adversarial instructions and quoted text. Measure false negatives before adding exclusions.
 - [ ] Build bounded owner-scoped candidate queries with correction history and expansion on ambiguity. Measure whether the right process was retrieved separately from whether the final match was correct.
-- [ ] Extract a shared provider adapter from the existing Ollama evaluation code. Version reasoning settings, prompt, schema, model and retrieval context. Preserve strict proposal validation, source checks and failure tests. See [evaluation decisions and adapter design](evaluations/README.md).
+- [ ] Extract a shared provider adapter from the existing Ollama evaluation code. Version reasoning settings, prompt, schema, model and retrieval context. Preserve strict proposal validation, source checks and failure tests. See [evaluation decisions and adapter design](../evaluations/README.md).
 - [ ] Compare no context with structured lookup on synthetic Phase 3 histories. Measure candidate recall, false merges, owner isolation and latency before deciding whether semantic retrieval improves matching.
 - [x] Connect newly parsed Gmail sources to an [opt-in local interpretation worker](DEVELOPMENT.md#optional-gmail-shadow-mode) using Qwen3 8B v2 and expose aggregate label counts in Settings. Verified with automated tests and a synthetic local model check.
 - [ ] Run end-to-end shadow processing without mutating recruitment data, opening user reviews or sending alerts. Compare decisions to labels. Exercise timeout, malformed output, fabricated facts, prompt injection, overload and unavailable inference.
@@ -134,7 +136,7 @@ The [Google test launch](DEVELOPMENT.md#gmail-integration-test-on-senyu) yielded
 
 ### Phase 8 — Qualify and operate the private release
 
-**Live sample evidence · 2026-12-18.** [100 message run](../PROGRESS.md#2026-12-18--live-mailbox-test-completed) verified recipient coverage, Pub/Sub acknowledgments and recovery after removal from Spam. Repeat on the release build. Controlled outages and access changes remain untested live.
+**Live sample evidence · 2026-12-18.** [100 message run](PROGRESS.md#2026-12-18--live-mailbox-test-completed) verified recipient coverage, Pub/Sub acknowledgments and recovery after removal from Spam. Repeat on the release build. Controlled outages and access changes remain untested live.
 
 **Deferred Phase 2 live verification · run after full development, before release.** Use dedicated authorized accounts, [synthetic test mail](GEMINI_TEST_EMAILS.md) and sanitized evidence. Keep AC-10 and AC-11 open until verified.
 

@@ -1,3 +1,5 @@
+> **Historical reference** · These notes use the original development milestones and host configuration. See the [Phase 1 release](../../README.md) for current features and setup.
+
 # Gemini prompt for a synthetic Gmail test inbox
 
 Copy the text below into Gemini. Use this standalone tool during final testing with two dedicated accounts you control. Keep its credentials and output outside the Kairo repository.

@@ -1,3 +1,5 @@
+> **Historical reference** · These notes use the original development milestones and host configuration. See the [Phase 1 release](../../README.md) for current features and setup.
+
 # Kairo — Business Logic Specification
 
 **Version:** 0.1 · Proposed domain baseline  

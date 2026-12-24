@@ -1,5 +1,7 @@
 # How Kairo evaluates AI
 
+> **Benchmark snapshot** · These experiments used synthetic data and historical model configurations. The [current local tracker](../Architecture.md) uses separate controls for automatic updates. Saved results are public. Reproducing the full run requires the original private input batches.
+
 ## Decision record for the 300-email benchmark
 
 Use **Qwen3 8B, prompt v2 and two routing rules** for development in shadow mode. A prediction is a proposal. The UI should show the supporting evidence and let the owner correct it. Keep automated changes disabled.

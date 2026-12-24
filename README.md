@@ -1,139 +1,107 @@
 # Kairo
 
-**The user applies for jobs. Kairo manages everything that follows.**
+**A self-hosted job application tracker that turns recruitment emails into a timeline.**
 
-Kairo is a self-hosted, AI-powered career management application that automatically discovers, understands and organizes recruitment communications into an actionable view of a user's job search.
+Kairo reads Gmail with your permission, connects follow-ups to the right role, and brings interviews, tasks and offers into one dashboard. It runs locally on Linux or Windows with WSL 2.
 
-Rather than requiring users to manually maintain an application tracker, Kairo observes recruitment activity, associates communications with the correct applications, maintains evidence-backed histories and surfaces important developments, deadlines and decisions.
+**Phase 1 complete** · [Run the demo](#run-the-demo) · [Screenshot tour](docs/TOUR.md) · [Connect Gmail](docs/GMAIL.md) · [Architecture](docs/Architecture.md) · [Release notes](PROGRESS.md)
 
-## Project status
+![Kairo showing five active applications, two interviews, one offer and upcoming tasks in the synthetic demo](docs/images/overview.png)
 
-**Phase 5 is in development.** Phases 3 and 4 have passed synthetic and manual checks. The [history dashboard](docs/DEVELOPMENT.md#synthetic-history-replay) compares six ways to link follow-ups to seeded applications. The [live Gmail test](PROGRESS.md) verified 100 synthetic messages and Pub/Sub acknowledgments. Recovery checks and live automation qualification remain open.
+## One company, two roles
 
-Kairo is Project 001 in a practical software engineering initiative focused on building, deploying and operating production-quality applications. Its initial release is intended for personal use on **Senyu**, a self-hosted Ubuntu server, with multi-user isolation designed in from the beginning.
+You apply for two roles at Northstar Labs. An interview invitation arrives in a new email thread for the Platform Engineer role. A rejection arrives later with no role or application ID.
 
-The product requirements have been accepted by the project owner; the domain specification has been prepared for architecture planning. The features described below represent intended scope, not implemented functionality.
+Kairo advances **Platform Engineer** to Interview, keeps **Product Designer** at Acknowledged and leaves the ambiguous rejection in **Needs attention**. Open the timeline to see the messages behind each decision.
 
-## AI evaluation and model choice
+[![Two Northstar Labs applications with separate stages and the Platform Engineer timeline open](docs/images/timeline.png)](docs/TOUR.md)
 
-**Qwen3 8B with prompt v2 and two rules is the development baseline.** The team used 150 synthetic emails to compare models, 75 to select a configuration and 75 for a final check. The selected configuration matched 63 of 75 test labels with a verifiable quote (84%). Median inference took 0.88 seconds on Senyu. Two messages covering multiple roles were reduced to a single offer. Automatic tracking is off by default.
+| Explore | What to look for |
+| --- | --- |
+| [Applications](docs/images/applications.png) · [Board](docs/images/board.png) | Switch views, filter by stage, edit notes and archive completed searches. |
+| [Review](docs/images/review.png) | Inspect uncertain messages, correct an association and undo a decision. |
+| [Settings](docs/images/settings.png) | Choose an import window, connect a test mailbox and set the display time zone. |
+| [Mobile overview](docs/images/overview-mobile.png) | Check upcoming tasks and interview counts on a narrow screen. |
 
-See [how we evaluated and chose the baseline](docs/evaluations/README.md), [the dashboard and reproduction steps](docs/evaluations/MAILBOX.md) and [saved scores, prompts and confusion matrices](docs/evaluations/mailbox-v1.json). Reading these files requires no inference.
+## Run the demo
 
-## Application tracker
+The included synthetic inbox works **without a Google account, Ollama or a GPU**. The demo exercises matching, timeline updates and schedule revisions using fixed messages. Gmail ingestion and model inference are separate options.
 
-[Desktop preview](docs/images/overview.png) · [Mobile preview](docs/images/overview-mobile.png) · [Launch instructions](docs/DEVELOPMENT.md#application-tracker)
+Use Linux or WSL 2 with Git, Docker Compose v2, [uv](https://docs.astral.sh/uv/), Node.js 26, npm and OpenSSL. The backend uses Python 3.12. Run both terminals in the same environment.
 
-The Phase 3 tracker supports manual application entry, notes, stage changes, edit history, review, archive and restore. In development, the owner of the synthetic benchmark can explore the 300 messages separately from personal applications. A preview corresponds to one message. The separate [timeline demo](docs/DEVELOPMENT.md#phase-3-timeline-demo) matches synthetic messages across threads, tracks opportunities, and supports review, split, merge and undo. [Automatic Gmail tracking](docs/DEVELOPMENT.md#automatic-gmail-tracking) can create cards from supported acknowledgments and apply verified follow-ups to existing histories. Uncertain associations go to Review.
+### 1. Start PostgreSQL and Django
 
-The [Phase 4 commitments demo](docs/DEVELOPMENT.md#phase-4-commitments-demo) adds interview revisions, task deadlines, compensation history and reminder planning. Open a saved application to add or edit these manually.
+From a fresh checkout, the following commands generate three separate local secrets. An existing `.env` is left intact.
 
-## Core capabilities
-
-- **Recruitment discovery:** Automatically identify relevant Gmail communications through official Google APIs and OAuth.
-- **Application management:** Discover applications and recruiter opportunities, associate related communications across threads and distinguish multiple positions at the same company.
-- **Contextual intelligence:** Use relevant historical evidence and efficient retrieval to interpret recruitment developments without sending every email to an LLM.
-- **Lifecycle tracking:** Maintain application stages, chronological events and supporting evidence while handling repeated rounds, skipped stages and out-of-order communications.
-- **Schedules and actions:** Extract interviews, assessments, compensation information, deadlines and tasks requiring attention.
-- **Notifications:** Deliver actionable mobile push notifications with deep links to relevant records.
-- **User experience:** Provide an installable Android PWA, mobile-first dashboard, desktop Kanban, application timelines, basic statistics and appropriate read-only offline access.
-- **User control:** Support manual corrections, ambiguity review, reversible automated decisions and synchronization recovery.
-
-## Product principles
-
-- Automation by default; manual intervention when necessary.
-- AI interprets and proposes; deterministic business logic validates and executes.
-- Evidence before assumptions. Unknown information remains unknown.
-- Accurate application matching before automatic record creation.
-- Explainable, auditable and reversible decisions.
-- Privacy, security and strict user data isolation by design.
-- Local AI inference wherever practical, with unnecessary inference avoided.
-- Reliable synchronization and recovery rather than dependence on perfect event delivery.
-- Read-only mailbox access. No sending, deleting or modifying external communications in the MVP.
-
-Kairo manages known recruitment activity; it cannot automatically discover events that occur outside its authorized observation channels.
-
-## Application lifecycle
-
-The intended application stages are:
-
-`Applied` · `Acknowledged` · `Shortlisted` · `Assessment` · `Interview` · `HR Discussion` · `Negotiation` · `Offer Received` · `Hired` · `Rejected` · `Withdrawn` · `Closed`
-
-Recruitment processes are not necessarily linear. Opportunities are distinguished from confirmed applications, and application stages are independent of schedules, pending actions and historical events. Detailed transition rules and edge cases are defined in the business logic specification.
-
-## Conceptual workflow
-
-```mermaid
-flowchart TD
-    A[Authorized recruitment communications] --> B[Discovery and classification]
-    B --> C[Application matching and context retrieval]
-    C --> D[Evidence-backed interpretation]
-    D --> E[Deterministic business validation]
-    E -->|Valid| F[Update application and history]
-    E -->|Ambiguous| G[Manual review]
-    E -->|Invalid| H[Reject proposed change]
-    F --> I[Dashboard, actions and notifications]
-    G -->|User resolution| E
+```bash
+git clone https://github.com/iamcodedoctor/kairo.git
+cd kairo
+if [ ! -e .env ]; then
+  (umask 077
+   sed -e "s/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=$(openssl rand -hex 40)/" \
+       -e "s/^DB_PASSWORD=$/DB_PASSWORD=$(openssl rand -hex 40)/" \
+       -e "s/^DJANGO_SECRET_KEY=$/DJANGO_SECRET_KEY=$(openssl rand -hex 40)/" \
+       .env.example > .env)
+fi
+docker compose up -d --wait db
+cd backend
+uv sync --frozen --python 3.12
+uv run --frozen python manage.py migrate
+uv run --frozen python manage.py runserver 127.0.0.1:8000
 ```
 
-This illustrates product behavior, not a finalized service architecture or processing pipeline. Deterministic paths may bypass AI when appropriate.
+### 2. Start the web app
 
-## Project documentation
+In a second terminal, from the repository root, run
 
-| Document | Responsibility | Status |
-| --- | --- | --- |
-| [REQUIREMENTS.md](docs/REQUIREMENTS.md) | Product scope, functional and non-functional requirements, acceptance criteria and constraints | Accepted baseline; proposed policy targets remain reviewable |
-| [BUSINESS_LOGIC.md](docs/BUSINESS_LOGIC.md) | Domain rules, entity resolution, lifecycle management, automation and edge cases | Draft prepared for architecture planning |
-| [Architecture.md](docs/Architecture.md) | System design, interfaces and operations | MVP stack selected |
-| [ROADMAP.md](docs/ROADMAP.md) | Development sequence, manual checks and release gates | Phase 5 underway |
-| README.md | Project overview and developer entry point | Initial version |
+```bash
+cd frontend
+npm ci
+npm run dev
+```
 
-Read the requirements and business logic before making architectural or implementation decisions. Significant changes should be reflected in the relevant authoritative document rather than silently introduced in code.
+Open [localhost:5173/signup](http://localhost:5173/signup), create a local account named `demo` and sign in. You can also use the empty **My applications** workspace immediately.
 
-## Engineering direction
+### 3. Load the example inbox
 
-Develop and deploy on Senyu, with LAN-only client access. The selected stack is Django REST Framework, React with TypeScript and Vite, containerized PostgreSQL for data and background jobs, local Ollama, Gmail with Pub/Sub pull, Web Push with VAPID, Docker Compose and Caddy. Testing is primarily manual. See the [roadmap](docs/ROADMAP.md) for the current sequence and verification steps.
+From the repository root in a third terminal, run the following command. Substitute your username if you chose another one.
 
-### Initial deployment environment — Senyu
+```bash
+cd backend
+uv run --frozen python manage.py timeline_demo demo --extended --commitments
+```
 
-| Component | Environment |
-| --- | --- |
-| Operating system | Ubuntu Server 26.04.1 LTS |
-| CPU | Intel Core i5-12400F |
-| RAM | 32 GB |
-| GPU | AMD Radeon RX 7600, 8 GB VRAM |
-| Runtime capabilities | Docker and Ollama |
+Refresh [Overview](http://localhost:5173/) and select **Demo workspace** in the workspace menu. On a fresh account, expect **5 applications, 2 interviews and 1 offer**. Open Willow Works to see a rescheduled interview and revised compensation. Rerunning the demo preserves prior edits.
 
-The application should operate reliably within this environment without assuming that all users or future deployments have identical hardware.
+Stop both development servers with Ctrl+C and run `docker compose stop db` from the repository root. [Restart instructions, local HTTPS and troubleshooting](docs/DEVELOPMENT.md) are in the setup guide.
 
-## Development approach
+## How it works
 
-Kairo is both a useful personal application and a practical engineering project. The goal is to develop software and applied AI expertise through real product delivery, not to introduce technologies simply to demonstrate them.
+```mermaid
+flowchart LR
+    G[Read-only Gmail] --> Q[PostgreSQL job queue]
+    Q --> M[MIME and calendar parser]
+    M --> E[Evidence checks and local AI]
+    D[Synthetic demo] --> T[Timeline rules]
+    E --> T
+    T --> A[Applications and commitments]
+    T --> R[Review]
+    R -->|User correction| A
+```
 
-The project owner implements most core application logic. Codex acts as the primary repository-aware engineering partner for architecture, planning, documentation, debugging and code review. ChatGPT supports product requirements, business logic and engineering discussions.
+- **React and TypeScript** present the same records in the dashboard, list, board and timeline.
+- **Django REST Framework and PostgreSQL** handle accounts, owner-scoped queries, background jobs and transactional updates.
+- **Gmail and Pub/Sub** provide read-only mail access and change notifications. The [Gmail guide](docs/GMAIL.md) covers OAuth, local model setup and the first sync.
+- **Ollama** runs Qwen3 for classification, EmbeddingGemma for candidate retrieval and GPT-OSS for ambiguous matches. Supported messages can create a card even when the first email is an interview invitation.
 
-Development should proceed incrementally through meaningful, testable capabilities. Business invariants, privacy boundaries, replay safety, failure recovery and regression tests are first-class concerns. Evaluate AI behavior against representative, privacy-safe recruitment scenarios before enabling consequential automation.
+## Evaluation
 
-### Planned milestones
+On a held-out set of **75 synthetic emails**, Qwen3 8B with two routing rules returned the correct label and a verbatim supporting quote for **63 messages (84%)**. Rules alone matched 44 labels. Two multi-role messages were incorrectly reduced to a single offer.
 
-1. Architecture and repository foundation.
-2. Gmail authorization, ingestion, synchronization and recovery.
-3. Recruitment intelligence, application matching and lifecycle management.
-4. Mobile-first application experience, schedules, actions and timelines.
-5. Push notifications, offline access, security, evaluation, backup and deployment readiness.
+This benchmark measures one classification configuration. It does not estimate real-inbox accuracy, application matching or end-to-end reliability. [Method and limitations](docs/evaluations/MAILBOX.md) · [Saved results](docs/evaluations/mailbox-v1.json) · [Regression tests](backend/kairo/mailbox/test_tracking.py)
 
-These are indicative product milestones; implementation sequencing will be established in the architecture and development plan.
+## Scope
 
-## Getting started
+Phase 1 is a finished local portfolio project. Use synthetic data or a dedicated test mailbox. Gmail integration stores message references, derived application details and encrypted OAuth credentials locally. The web app is intended for private use on localhost. Public hosting, production hardening and mobile push delivery are outside this release.
 
-See [Running Kairo on Senyu](docs/DEVELOPMENT.md) for setup, verification, workers and isolated backup checks.
-
-Do not commit OAuth credentials, mailbox tokens, private recruitment communications, production secrets or user data. Use privacy-safe fixtures for development and testing.
-
-## Scope boundaries
-
-The initial release is a reliable personal application, not a public SaaS launch. Automated job applications, external email modification, résumé generation, interview coaching, native mobile applications, additional communication providers and commercialization are outside MVP scope. Public distribution requires separate security, privacy and Google OAuth readiness checks.
-
-## License
-
-Not yet selected.
+[Documentation index](docs/README.md) · [Implementation walkthrough](docs/Architecture.md) · [Verification and limitations](PROGRESS.md)

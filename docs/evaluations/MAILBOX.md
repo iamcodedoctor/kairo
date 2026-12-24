@@ -1,5 +1,7 @@
 # Mailbox benchmark v1
 
+> **Benchmark snapshot** · These experiments used synthetic data and historical model configurations. The [current local tracker](../Architecture.md) uses separate controls for automatic updates. Saved results are public. Reproducing the full run requires the original private input batches.
+
 ## Findings on Senyu
 
 **Qwen3 8B with prompt v2 and rules scored 63/75 (84%) on test.** It returned 68 correct labels, five with quotes absent from the input. The other seven mistakes included two unsafe single-offer classifications. Both emails contained a genuine offer for one role and an unresolved or declined second role. A correct quote cannot establish that the entire message has one outcome. Keep these predictions in shadow mode.
