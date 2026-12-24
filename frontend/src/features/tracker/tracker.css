@@ -984,3 +984,22 @@ body:has(dialog[open]) {
 }
 .mail-bridge span {font-size:.9rem;color:var(--color-muted)}
 .mail-bridge:hover {border-color:var(--color-primary)}
+
+.attention-panel .mail-activity {
+  background: transparent;
+  margin: 12px 16px;
+}
+.tracker .attention-search {
+  margin-inline: 16px;
+  width: calc(100% - 32px);
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font: inherit;
+  color: inherit;
+  background: white;
+}
+.tracker .mail-activity select {
+  max-width: 100%;
+}

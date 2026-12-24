@@ -82,6 +82,30 @@ def resolve(owner, event):
             event.company.casefold(),
             event.role.casefold(),
         )
+        # A roleless interview can acquire a title from corroborating mail.
+        # Require both the same conversation and the same recruiter.
+        if (
+            not demo
+            and thread
+            and not item.role
+            and event.role
+            and event.recruiter
+            and item.company.casefold() == event.company.casefold()
+            and not item.manual_at
+            and item.stage == "Interview"
+            and history.filter(
+                source__thread_id=event.source.thread_id,
+                recruiter__iexact=event.recruiter,
+                stage="Interview",
+                role="",
+            ).exists()
+            and not Application.objects.filter(
+                owner=owner, demo=False, merged_into=None, company__iexact=event.company
+            )
+            .exclude(pk=item.pk)
+            .exists()
+        ):
+            same = True
         if not same:
             if (
                 exact
@@ -166,10 +190,22 @@ def record(item, stage, text):
     item.save()
 
 
-def apply_event(owner, event, *, suggested=None):
+def apply_event(owner, event, *, suggested=None, allow_first_contact=False):
+    partial = allow_first_contact and not event.role
+    if (
+        partial
+        and Application.objects.filter(
+            owner=owner, demo=False, company__iexact=event.company, merged_into=None
+        ).exists()
+    ):
+        event.reason = event.reason or (
+            "Confirm which role this interview concerns"
+            if event.stage == "Interview"
+            else "Confirm which role this message concerns"
+        )
     if (
         not event.company
-        or not event.role
+        or (not event.role and not partial)
         or event.company.casefold()
         in {"unknown", "undisclosed", "confidential", "our client"}
     ):
@@ -184,7 +220,11 @@ def apply_event(owner, event, *, suggested=None):
         event.reason = "Matching evidence disagrees"
         return
     if not item:
-        if not demo and event.stage not in {"Acknowledged", "Applied"}:
+        if (
+            not demo
+            and not allow_first_contact
+            and event.stage not in {"Acknowledged", "Applied"}
+        ):
             event.reason = "No confirmed application"
             return
         if event.stage == "Details":
@@ -212,6 +252,8 @@ def apply_event(owner, event, *, suggested=None):
     except Conflict:
         event.reason = "Conflicting timeline"
         return
+    if not demo and not item.role and event.role:
+        item.role = event.role
     record(item, stage, f"Email · {event.stage}")
     event.application = item
 

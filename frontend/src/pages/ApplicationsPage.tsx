@@ -57,7 +57,7 @@ export default function ApplicationsPage({
       ? claims.filter(
           (c) =>
             !c.application_id &&
-            [c.company, c.role, c.body, c.stage, c.reason, c.identifier]
+            [c.company, c.recruiter, c.role, c.body, c.stage, c.reason, c.identifier]
               .join(' ')
               .toLowerCase()
               .includes(search.trim().toLowerCase()),
@@ -108,10 +108,10 @@ export default function ApplicationsPage({
     )
   const last = Math.max(0, Math.ceil(filtered.length / pageSize) - 1),
     current = Math.min(last, page)
-  const head = mode === 'review' ? 'Review' : mode === 'archive' ? 'Archive' : 'Applications'
+  const head = mode === 'review' ? 'Needs attention' : mode === 'archive' ? 'Archive' : 'Applications'
   const subtitle =
     mode === 'review'
-      ? 'Check ambiguous messages and assign the right stage.'
+      ? 'Search by sender, company or role. Expand a message to check its evidence or link it to an application.'
       : mode === 'archive'
         ? 'Archived items stay here until you restore them.'
         : demo

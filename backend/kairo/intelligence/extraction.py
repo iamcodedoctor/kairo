@@ -45,3 +45,77 @@ def invitation_spans(row, prediction):
         for field, value in match.groupdict().items()
         if value
     }
+
+
+# Independent agreement between subject and authored content. No sender allowlist.
+INVITE_SUBJECT = re.compile(
+    r"Interview (?:Invitation|Confirmation)\s*(?:[:\u2013-]|with\b|at\b)\s*(?P<company>[\w .&'-]{1,100}?)(?:\s+Candidate\s*:.+)?",
+    re.IGNORECASE,
+)
+DISCUSSION = re.compile(
+    r"\b(?:your interview (?:is|has been) (?:confirmed|scheduled)|confirmation (?:for|of) (?:a |an |the )?(?:(?:Microsoft )?Teams |Zoom |video )?(?:discussion|interview))\b",
+    re.IGNORECASE,
+)
+SCREEN_SUBJECT = re.compile(
+    r"(?P<company>[\w .&'-]{1,100}):\s*(?P<role>[\w .+#'-]{1,120}?)(?: Application)?\s*[-\u2013\u2014:]\s*(?:Initial )?Screening Questions",
+    re.IGNORECASE,
+)
+RECEIPT = re.compile(
+    r"\bthank you for applying for the (?P<role>[\w +#'-]{1,120}?) (?:position|role) at (?P<company>[\w &'-]{1,100})[.!\n]",
+    re.IGNORECASE,
+)
+
+
+CONTRADICTION = re.compile(
+    r"\b(?:cancel\w*|reschedul\w*|withdraw\w*|reject\w*|declined|instead|on hold|"
+    r"no longer|unable|unsuccessful|will not|regret|other candidates|rescinded|"
+    r"cannot confirm|won.t proceed|not (?:be )?(?:proceed\w*|mov\w* forward|"
+    r"confirmed|selected|scheduled|invited|an invitation|a confirmation|a job))\b",
+    re.IGNORECASE,
+)
+
+
+def confirmed_notice(mail):
+    """Only infer an event from corroborating, non-conflicting statements."""
+    row = {"subject": mail.subject, "body": mail.authored}
+    if (
+        mail.forwarded
+        or mail.bulk_promotion
+        or multiple_roles(row)
+        or CONTRADICTION.search(mail.subject + " " + mail.authored)
+    ):
+        return None
+    subject = INVITE_SUBJECT.fullmatch(mail.subject)
+    if subject:
+        if re.search(r"\b(?:and|or|candidate)\b", subject["company"], re.IGNORECASE):
+            return None
+        evidence = DISCUSSION.search(mail.authored)
+        if evidence and re.search(
+            r"\b(?:if|not|might|may|never|possibly|no|without|pending)\b",
+            re.split(r"[.!?\n]", mail.authored[: evidence.start()])[-1],
+            re.IGNORECASE,
+        ):
+            return None
+        if not evidence or not re.search(
+            r"\b" + re.escape(subject["company"]) + r"\b", mail.authored, re.IGNORECASE
+        ):
+            return None
+        label = "interview"
+    else:
+        subject = SCREEN_SUBJECT.fullmatch(mail.subject)
+        if not subject or re.search(r"\b(?:and|or)\b", subject["role"], re.IGNORECASE):
+            return None
+        receipts = list(RECEIPT.finditer(mail.authored))
+        if len(receipts) != 1:
+            return None
+        evidence = receipts[0]
+        if any(
+            "".join(subject[k].casefold().split())
+            != "".join(evidence[k].casefold().split())
+            for k in ("role", "company")
+        ):
+            return None
+        label = "application"
+    spans = {k: ["subject", *subject.span(k)] for k in subject.groupdict()}
+    spans["evidence"] = ["body", *evidence.span()]
+    return {"label": label, "spans": spans, "method": "confirmed_notice"}

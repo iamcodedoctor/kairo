@@ -11,6 +11,7 @@ import {
   Activity,
 } from 'lucide-react'
 import { useTracker, recent, terminal, stagesByGroup, type Item } from '../features/tracker/data'
+import { MailActivity } from '../features/tracker/MailActivity'
 import Detail from '../features/tracker/Detail'
 import { Company, Heading, Rows } from '../features/tracker/Shared'
 
@@ -19,6 +20,7 @@ export default function DashboardPage() {
   const { items, zone, priorities, claims, opportunities, demo, error, loading, refresh } =
     useTracker()
   const [selected, select] = useState<Item | null | undefined>()
+  const [sender, setSender] = useState('')
   if (error) return <button onClick={refresh}>Could not load your dashboard. Retry</button>
   if (loading) return <p role="status">Loading dashboard…</p>
   const apps = items.filter((i) => !i.archived && i.stage !== 'Review').sort(recent)
@@ -28,6 +30,10 @@ export default function DashboardPage() {
     .filter((p) => !p.issue)
     .sort((a, b) => (a.instant ?? 'z').localeCompare(b.instant ?? 'z'))
   const pending = claims.filter((c) => !c.application_id && !c.dismissed)
+  const query = sender.trim().toLowerCase()
+  const matches = pending.filter((c) =>
+    [c.company, c.recruiter, c.role].join(' ').toLowerCase().includes(query),
+  )
   const stats = [
     { label: 'Applications', icon: BriefcaseBusiness, stage: '', value: apps.length },
     {
@@ -121,16 +127,27 @@ export default function DashboardPage() {
             </div>
           </div>
         </section>
-        <section className="panel">
+        <section className="panel attention-panel">
           <header>
             <h2>
-              Needs review <small>{review.length + pending.length + issues.length}</small>
+              Needs attention <small>{review.length + pending.length + issues.length}</small>
             </h2>
             <Link to="/review">
               View all <ArrowRight size={15} />
             </Link>
           </header>
-          {issues.slice(0, 3).map((p, i) => (
+          {pending.length > 0 && (
+            <input
+              className="attention-search"
+              type="search"
+              aria-label="Search pending emails by sender, company or role"
+              placeholder="Search by sender, company or role"
+              value={sender}
+              onChange={(e) => setSender(e.target.value)}
+            />
+          )}
+          {query && pending.length > 0 && !matches.length && <p>No matching pending emails.</p>}
+          {!query && issues.slice(0, 3).map((p, i) => (
             <button key={i} className="review-row" onClick={() => select(p.item)}>
               <span>
                 {p.title} · {p.issue}
@@ -138,15 +155,11 @@ export default function DashboardPage() {
               <ChevronRight size={17} />
             </button>
           ))}
-          {pending.slice(0, Math.max(0, 3 - issues.length)).map((c) => (
-            <Link key={c.id} className="review-row" to="/review">
-              <span>
-                {c.stage} · {c.reason}
-              </span>
-              <ChevronRight size={17} />
-            </Link>
+          {matches.slice(0, query ? 5 : Math.max(0, 3 - issues.length)).map((c) => (
+            <MailActivity key={c.id + c.version} claim={c} close={() => setSender('')} />
           ))}
           {review.length || pending.length || issues.length ? (
+            !query &&
             review.slice(0, Math.max(0, 3 - pending.length - issues.length)).map((item) => (
               <button key={item.id} className="review-row" onClick={() => select(item)}>
                 <Company item={item} />

@@ -17,6 +17,12 @@ type Entry = {
   card: string | null
   tracking: string | null
   detail: string
+  classifier: string
+  primary: string
+  validation: string
+  unsupported: string[]
+  second: string
+  fallback_failed: boolean
 }
 type Inbox = {
   rows: Entry[]
@@ -167,7 +173,7 @@ export default function ShadowInbox() {
           <h2>{data.paused ? 'Analysis paused' : 'Automatic analysis'}</h2>
           <progress aria-label="Parsed emails analyzed" max={data.total || 1} value={data.completed} />
           <p>{data.completed} of {data.total} analyzed · {data.pending} queued or processing · {data.unprocessed} awaiting scheduling</p>
-          <p>Qwen3 classifies each message locally. EmbeddingGemma finds related records and GPT-OSS checks uncertain links.</p>
+          <p>Kairo checks the subject and body for matching evidence and uses local classification for other messages. EmbeddingGemma finds related records and GPT-OSS checks uncertain links.</p>
         </div>
       ) : <div className="hl-detail">
         <h2>Earlier messages</h2>
@@ -219,7 +225,10 @@ export default function ShadowInbox() {
         {!rows.length && <p>No results in this view yet.</p>}
         {rows.map((r) => (
           <article key={r.id}>
-            <small>{new Date(r.at).toLocaleString()} · Qwen3 8B</small>
+            <small>{new Date(r.at).toLocaleString()} · {r.classifier === 'confirmed_notice' ? 'Subject and body agree' : r.classifier || 'Local analysis'}</small>
+            {r.primary && <p>First prediction · {r.primary}{r.second && ' · Second opinion · ' + r.second}</p>}
+            {r.fallback_failed && <p>Second opinion unavailable</p>}
+            {r.validation && <p>{r.validation.replaceAll('_', ' ')}{r.unsupported.length > 0 && ' · ' + r.unsupported.join(', ')}</p>}
             <h3>{r.label.replaceAll('_', ' ')}</h3>
             {r.tracking && (
               <p>

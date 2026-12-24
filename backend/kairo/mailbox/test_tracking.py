@@ -61,10 +61,12 @@ class TrackingTests(TransactionTestCase):
         defer=False,
         role="Software Engineer",
         company="Google",
+        mime=None,
+        received_at=None,
     ):
         key = f"{len(self.gmail.mail) + 1:08x}"
-        now = timezone.now()
-        raw = message("Application update", body).as_bytes()
+        now = received_at or timezone.now()
+        raw = (mime or message("Application update", body)).as_bytes()
         self.gmail.put(Reference(key, thread, now, frozenset()), raw)
         self.predict.return_value = {
             "label": label,
@@ -270,3 +272,190 @@ class TrackingTests(TransactionTestCase):
         )
         with owner_scope(self.owner.pk):
             self.assertEqual(Application.objects.get().events.count(), 1)
+
+    def test_first_interview_with_missing_role_and_attachments(self):
+        invite = message(
+            "Interview Invitation : Acme Candidate : Pat",
+            "We appreciate your interest in ACME. Please treat this mail as confirmation for a Microsoft Teams discussion.",
+        )
+        invite.add_alternative(
+            "BEGIN:VCALENDAR\nMETHOD:REQUEST\nBEGIN:VEVENT\nUID:demo\nSUMMARY:Interview\nDTSTART:20270110T100000Z\nEND:VEVENT\nEND:VCALENDAR",
+            subtype="calendar",
+        )
+        invite.add_attachment(
+            b"ignored", maintype="application", subtype="pdf", filename="info.pdf"
+        )
+        self.deliver("", mime=invite)
+        with owner_scope(self.owner.pk):
+            item = Application.objects.get()
+            self.assertEqual(
+                (item.company, item.role, item.stage), ("Acme", "", "Interview")
+            )
+            self.assertEqual(CommitmentRevision.objects.count(), 1)
+
+    def test_screening_without_earlier_receipt(self):
+        body = "Thank you for applying for the Software Engineer position at NORTHSTAR. As part of our initial screening, we have some questions."
+        self.deliver(
+            body,
+            "review",
+            mime=message(
+                "North Star: Software Engineer Application \u2013 Initial Screening Questions",
+                body,
+            ),
+        )
+        with owner_scope(self.owner.pk):
+            item = Application.objects.get()
+            self.assertEqual(
+                (item.company, item.role, item.stage),
+                ("North Star", "Software Engineer", "Acknowledged"),
+            )
+            self.assertEqual(item.events.get().family, "screening")
+
+    def test_cancelled_invitation_never_starts_card(self):
+        body = "We appreciate your interest in ACME. Confirmation for a Teams discussion. Your interview has been cancelled."
+        self.deliver(
+            body,
+            "review",
+            mime=message("Interview Invitation: Acme Candidate: Pat", body),
+        )
+        with owner_scope(self.owner.pk):
+            self.assertFalse(Application.objects.exists())
+
+    def test_recheck_only_replaces_pristine_review_once(self):
+        body = "Thank you for applying for the Software Engineer position at NORTHSTAR. If selected, complete the assessment."
+        mime = message(
+            "North Star: Software Engineer Application - Initial Screening Questions",
+            body,
+        )
+        with patch("kairo.intelligence.shadow.confirmed_notice", return_value=None):
+            self.deliver(body, "review", mime=mime)
+        with owner_scope(self.owner.pk):
+            event = MailEvent.objects.get()
+            self.assertFalse(event.application_id)
+
+        def check():
+            request = APIRequestFactory().post(
+                "/", {"action": "recheck", "event": str(event.pk)}, format="json"
+            )
+            force_authenticate(request, user=self.owner)
+            return ShadowInbox.as_view()(request)
+
+        with patch("kairo.mailbox.review.Gmail", return_value=self.gmail):
+            self.assertEqual(check().data, {"tracking": "Recorded"})
+            self.assertEqual(check().status_code, 409)
+        with owner_scope(self.owner.pk):
+            self.assertEqual(MailEvent.objects.get().pk, event.pk)
+            self.assertEqual(Application.objects.get().company, "North Star")
+
+    def test_history_is_bounded_and_does_not_import(self):
+        from datetime import timedelta
+
+        from .review import earlier
+
+        self.deliver(
+            "We received your application for the Software Engineer role at Google."
+        )
+        with owner_scope(self.owner.pk):
+            event = MailEvent.objects.select_related("source").get()
+            with patch("kairo.mailbox.review.Gmail") as provider:
+                provider.call.return_value = {"messages": [{}, {}, {}]}
+                provider.metadata.side_effect = [
+                    Reference("abc", "one", event.effective - timedelta(days=d))
+                    for d in (3, 91, -1)
+                ]
+                rows = earlier(provider, event)
+                self.assertEqual(len(rows), 1)
+                self.assertTrue(rows[0]["same_thread"])
+                self.assertIn(
+                    "from:team@example.org", provider.call.call_args.kwargs["q"]
+                )
+                self.assertEqual(Communication.objects.count(), 1)
+
+    def test_same_sender_and_thread_can_fill_a_missing_role(self):
+        invite = message(
+            "Interview confirmation with Acme", "Your interview is confirmed with Acme."
+        )
+        self.deliver("", mime=invite)
+        self.deliver(
+            "We received your application for the Software Engineer role at Acme.",
+            company="Acme",
+        )
+        with owner_scope(self.owner.pk):
+            item = Application.objects.get()
+            self.assertEqual(
+                (item.role, item.stage), ("Software Engineer", "Interview")
+            )
+            self.assertEqual(item.events.count(), 2)
+
+    def test_partial_interview_does_not_guess_between_roles(self):
+        self.deliver(
+            "We received your application for the Software Engineer role at Acme.",
+            company="Acme",
+        )
+        self.deliver(
+            "",
+            thread="other",
+            mime=message(
+                "Interview confirmation with Acme",
+                "Your interview is confirmed with Acme.",
+            ),
+        )
+        with owner_scope(self.owner.pk):
+            self.assertEqual(Application.objects.get().stage, "Acknowledged")
+            self.assertEqual(
+                MailEvent.objects.get(application=None).reason,
+                "Confirm which role this interview concerns",
+            )
+
+    def test_first_contact_creates_active_overview_cards(self):
+        self.deliver(
+            "We invite you to interview at Acme.", "interview", company="Acme", role=""
+        )
+        self.deliver(
+            "Please complete the assessment for the Software Engineer role at Orbit.",
+            "assessment",
+            company="Orbit",
+            thread="two",
+        )
+        self.deliver(
+            "We received your application at Delta.",
+            company="Delta",
+            role="",
+            thread="three",
+        )
+        self.client.force_login(self.owner)
+        data = self.client.get("/api/v1/applications/").json()
+        self.assertCountEqual(
+            [(r["company"], r["stage"]) for r in data["records"] if not r["archived"]],
+            [("Acme", "Interview"), ("Orbit", "Assessment"), ("Delta", "Acknowledged")],
+        )
+        self.assertTrue(all(c["application_id"] for c in data["claims"]))
+
+    def test_initial_import_tracks_mail_predating_activation(self):
+        from datetime import timedelta
+
+        now = timezone.now()
+        with self.settings(AUTO_WORKERS=True, SHADOW_OWNER=""):
+            with owner_scope(self.owner.pk):
+                self.box.start = now - timedelta(days=7)
+                self.box.tracking_since = now
+                self.box.save()
+            invite = message(
+                "Interview Invitation : Acme Candidate : Pat",
+                "We appreciate your interest in Acme. Confirmation for a Teams discussion.",
+            )
+            invite.add_attachment(b"ignored", maintype="application", subtype="pdf")
+            screening = message(
+                "North Star: Software Engineer Application - Initial Screening Questions",
+                "Thank you for applying for the Software Engineer position at NORTHSTAR.",
+            )
+            self.deliver("", mime=invite, received_at=now - timedelta(days=1))
+            self.deliver(
+                "", mime=screening, thread="two", received_at=now - timedelta(days=2)
+            )
+            self.predict.assert_not_called()
+            with owner_scope(self.owner.pk):
+                self.assertCountEqual(
+                    Application.objects.values_list("company", "stage"),
+                    [("Acme", "Interview"), ("North Star", "Acknowledged")],
+                )

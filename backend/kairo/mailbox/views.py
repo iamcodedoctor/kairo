@@ -426,6 +426,13 @@ class ShadowInbox(APIView):
                         if event
                         else r.shadow.get("tracking"),
                         "detail": (event.reason or event.stage) if event else "",
+                        "classifier": r.shadow.get("method")
+                        or r.shadow.get("model", ""),
+                        "validation": r.shadow.get("reason", ""),
+                        "primary": r.shadow.get("primary_label", ""),
+                        "unsupported": r.shadow.get("unsupported_fields", []),
+                        "second": r.shadow.get("second_label", ""),
+                        "fallback_failed": r.shadow.get("fallback_unavailable", False),
                         "card": str(event.application_id)
                         if event and event.application_id
                         else None,
@@ -460,6 +467,22 @@ class ShadowInbox(APIView):
         owner = request.user
         if not interpretation.available(owner):
             return Response(status=404)
+        if isinstance(request.data, dict) and request.data.get("action") in (
+            "earlier",
+            "recheck",
+        ):
+            from .review import investigate
+            from .sync import Inactive
+
+            field = serializers.UUIDField()
+            try:
+                event_id = field.run_validation(request.data.get("event"))
+                result = investigate(owner, event_id, request.data["action"])
+            except Inactive:
+                return Response(status=409)
+            except ERRORS:
+                return Response(status=503)
+            return Response(result, headers={"Cache-Control": "no-store"})
         actions = (
             "scan",
             "enable_tracking",

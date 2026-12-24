@@ -38,3 +38,5 @@ AUTO_WORKERS = env.bool("KAIRO_AUTO_WORKERS", default=True) and not (
 if AUTO_WORKERS:
     # Gmail callbacks and automatic workers must never expose debug tracebacks.
     DEBUG = False
+
+CLASSIFIER_FALLBACK = env.bool("KAIRO_CLASSIFIER_FALLBACK", default=False)

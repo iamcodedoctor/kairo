@@ -35,6 +35,26 @@ export function MailActivity({
         i.company.toLowerCase() === source.company.toLowerCase() &&
         i.role.toLowerCase() === source.role.toLowerCase(),
     )
+  const investigate = useMutation({
+    mutationFn: async (action: 'recheck' | 'earlier') => {
+      const response = await fetch('/api/v1/mailbox/shadow/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+        body: JSON.stringify({ action, event: claim.id }),
+      })
+      if (!response.ok) throw new Error()
+      return response.json() as Promise<{
+        tracking?: string
+        earlier?: { id: string; at: string; same_thread: boolean }[]
+      }>
+    },
+    onSuccess: (result) => {
+      if (result.tracking === 'Recorded') {
+        refresh()
+        close?.()
+      }
+    },
+  })
   const decision = useMutation({
     mutationFn: async (operation: Decision['operation']) => {
       const body: Decision = { operation, version: claim.version }
@@ -77,7 +97,8 @@ export function MailActivity({
   return (
     <details className="mail-activity">
       <summary>
-        {claim.stage} · {claim.reason || claim.identifier || (claim.demo?'Synthetic email':'Gmail')} ·{' '}
+        {claim.company || claim.recruiter || 'Unknown sender'} ·{' '}
+        {claim.family === 'screening' && claim.stage === 'Acknowledged' ? 'Initial screening' : claim.stage} · {claim.reason || claim.identifier || (claim.demo?'Synthetic email':'Gmail')} ·{' '}
         {dateText(claim.effective)}
       </summary>
       <p>
@@ -102,6 +123,38 @@ export function MailActivity({
         <a href={claim.gmail} target="_blank" rel="noreferrer">
           Open original in Gmail
         </a>
+      )}
+      {claim.gmail && !claim.dismissed && (
+        <section aria-label="Gmail evidence">
+          {claim.version === 1 && !claim.application_id && claim.stage === 'Review' && (
+            <button type="button" disabled={disabled || investigate.isPending || decision.isPending}
+              onClick={() => investigate.mutate('recheck')}>
+              Recheck and track if confirmed
+            </button>
+          )}
+          {claim.recruiter && (
+            <button type="button" disabled={investigate.isPending}
+              onClick={() => investigate.mutate('earlier')}>
+              Find earlier Gmail from this sender (90 days)
+            </button>
+          )}
+          {investigate.isPending && <p role="status">Checking Gmail…</p>}
+          {investigate.isError && <p role="alert">Check your Gmail connection and tracking settings, then refresh.</p>}
+          {investigate.data?.tracking === 'Review' && <p role="status">Still needs review. No changes made.</p>}
+          {investigate.data?.earlier && (
+            <div>
+              <p>Up to 10 earlier messages, including dates outside your import window. Nothing is imported.</p>
+              {!investigate.data.earlier.length && <p>No earlier messages found.</p>}
+              {investigate.data.earlier.map((m) => (
+                <p key={m.id}>
+                  <a href={'https://mail.google.com/mail/#all/' + m.id} target="_blank" rel="noreferrer">
+                    {new Date(m.at).toLocaleString()} · {m.same_thread ? 'Same conversation' : 'Same sender'} ↗
+                  </a>
+                </p>
+              ))}
+            </div>
+          )}
+        </section>
       )}
       <fieldset
         disabled={disabled || decision.isPending || !claim.available}

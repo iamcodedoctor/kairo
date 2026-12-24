@@ -1,13 +1,16 @@
 """Classify in memory. Retain only bounded decisions and exact source coordinates."""
 
+import re
+
 import requests
+from django.conf import settings
 
 from kairo.work.recovery import RetryLater
 
 from .classifier import guarded, predict
-from .extraction import invitation_spans, multiple_roles
+from .extraction import confirmed_notice, invitation_spans, multiple_roles
 from .models_local import CLASSIFIER as MODEL
-from .models_local import PROMPT
+from .models_local import MATCHER, PROMPT
 from .ollama import fields, local_client, review_reason
 
 
@@ -20,12 +23,49 @@ def interpret(mail, *, sent):
     reason = review_reason(fields(mail, sent))
     if reason:
         return review(reason)
-    if mail.unsupported_attachment or not mail.authored:
+    if not mail.authored or (
+        mail.unsupported_attachment
+        and re.fullmatch(
+            r"(?:please )?(?:see |find )?(?:(?:terms|details|offer|document|file) )?(?:attached|attachment)[.! ]*",
+            mail.authored,
+            re.IGNORECASE,
+        )
+    ):
         return review("incomplete_text")
+    if not sent and not mail.bulk_promotion and (notice := confirmed_notice(mail)):
+        return notice
     row = {"subject": mail.subject, "body": mail.authored}
     try:
         with local_client() as client:
-            prediction = guarded(row, predict(client, MODEL, PROMPT, row))
+            raw = predict(client, MODEL, PROMPT, row)
+            prediction = guarded(row, raw)
+            meta["primary_label"] = raw["label"]
+            meta["unsupported_fields"] = raw["unsupported_fields"]
+            meta["evidence_supported"] = raw["supported"]
+            if (
+                getattr(settings, "CLASSIFIER_FALLBACK", False)
+                and not sent
+                and raw["label"] == prediction["label"]
+                and not multiple_roles(row)
+                and (
+                    raw["label"] == "review"
+                    or not raw["supported"]
+                    or raw["unsupported_fields"]
+                )
+            ):
+                try:
+                    second = guarded(row, predict(client, MATCHER, PROMPT, row))
+                    meta["second_label"] = second["label"]
+                    if (
+                        second["label"] in {"application", "interview", "assessment"}
+                        and raw["label"] in {"review", second["label"]}
+                        and second["supported"]
+                        and not second["unsupported_fields"]
+                    ):
+                        prediction = second
+                        meta["model"] = MATCHER
+                except (requests.RequestException, ValueError, TypeError, KeyError):
+                    meta["fallback_unavailable"] = True
     except (ValueError, TypeError, KeyError) as exc:
         return review("oversize" if str(exc) == "oversize" else "invalid_response")
     except requests.RequestException:
@@ -33,12 +73,12 @@ def interpret(mail, *, sent):
     label = prediction["label"]
     if sent and label not in ("candidate_reply", "unrelated", "review"):
         return review("sent_direction")
-    if (
-        label == "review"
-        or prediction["unsupported_fields"]
-        or not prediction["supported"]
-    ):
-        return review("ambiguous_or_unsupported")
+    if prediction["unsupported_fields"]:
+        return review("unsupported_fields")
+    if not prediction["supported"]:
+        return review("unsupported_evidence")
+    if label == "review":
+        return review("model_review" if label == raw["label"] else "guard_review")
     if label == "unrelated":
         return {**meta, "label": label}
     if multiple_roles(row):

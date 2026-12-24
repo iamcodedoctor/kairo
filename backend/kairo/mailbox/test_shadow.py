@@ -301,3 +301,18 @@ class ShadowTests(TransactionTestCase):
         with owner_scope(self.owner.pk):
             Mailbox.objects.filter(pk=self.box.pk).update(automation_paused=True)
         self.assertEqual(request(self.owner, True).status_code, 409)
+
+    def test_optional_second_opinion_requires_evidence(self):
+        mail = normalize(self.provider.fetch("application")[1])
+        with self.settings(CLASSIFIER_FALLBACK=True):
+            for supported in (True, False):
+                self.predict.side_effect = [
+                    {**PREDICTION, "label": "review"},
+                    {**PREDICTION, "supported": supported},
+                ]
+                result = interpret(mail, sent=False)
+                self.assertEqual(result["primary_label"], "review")
+                self.assertEqual(
+                    result["label"], "application" if supported else "review"
+                )
+                self.assertNotIn("Thank you", str(result))

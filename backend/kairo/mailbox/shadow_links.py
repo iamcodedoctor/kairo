@@ -62,6 +62,9 @@ def suggest(owner, box, source, mail, prediction, read_prior):
         return {
             "reason": "Needs review" if prediction["label"] == "review" else "Unrelated"
         }
+    if prediction.get("method") == "confirmed_notice":
+        # Timeline resolution still checks IDs, threads and competing identities.
+        return {"reason": "Confirmed by subject and message body"}
     records, prior = context_rows(owner, box, source)
     pool = {}
     for app in records:

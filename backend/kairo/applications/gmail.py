@@ -5,6 +5,7 @@ from email.utils import parseaddr
 
 from django.utils import timezone
 
+from kairo.intelligence.extraction import confirmed_notice
 from kairo.intelligence.ollama import fields, review_reason
 
 from .commitments import append, reconcile
@@ -143,7 +144,7 @@ def details(mail, stage, source, label):
     ]
 
 
-def track(owner, source, mail, prediction, sent):
+def track(owner, source, mail, prediction, sent, *, recheck=False):
     """Caller holds the current mailbox, owner and interpretation ticket locks."""
     if (
         not source.mailbox.identity.startswith("google:")
@@ -154,7 +155,15 @@ def track(owner, source, mail, prediction, sent):
     if sent or prediction["label"] in {"unrelated", "candidate_reply", "outreach"}:
         return "Ignored"
     prior = MailEvent.objects.filter(owner=owner, source=source).first()
-    if prior:
+    if prior and not (
+        recheck
+        and prior.version == 1
+        and not prior.dismissed
+        and not prior.application_id
+        and prior.stage == "Review"
+        and prior.revision == source.revision
+        and prediction.get("method") == "confirmed_notice"
+    ):
         return (
             "Already recorded"
             if prior.revision == source.revision
@@ -166,8 +175,20 @@ def track(owner, source, mail, prediction, sent):
     sender = parseaddr(mail.author)[1].casefold()
     reason = ""
     spans = dict(prediction.get("spans", {}))
+    notice = (
+        confirmed_notice(mail)
+        if prediction.get("method") == "confirmed_notice"
+        else None
+    )
     exact = extract_normalized(mail)
-    if len(exact) == 1 and exact[0]["stage"] == stage and not exact[0].get("reason"):
+    # A screening receipt already cross-checks both names ignoring whitespace.
+    # Preserve its subject spelling and coordinates for single-line bodies too.
+    if (
+        not (notice and label == "application" and notice["spans"] == spans)
+        and len(exact) == 1
+        and exact[0]["stage"] == stage
+        and not exact[0].get("reason")
+    ):
         fact = exact[0]
         if (company and company.casefold() != fact["company"].casefold()) or (
             role and role.casefold() != fact["role"].casefold()
@@ -180,21 +201,24 @@ def track(owner, source, mail, prediction, sent):
         if pattern
         else None
     )
+    if notice and notice["label"] == label and notice["spans"] == spans:
+        spans["stage"] = spans["evidence"]
+    else:
+        notice = None
     ids = set(APP_ID.findall(mail.authored + "\n" + mail.subject))
     identifier = next(iter(ids)) if len(ids) == 1 else ""
     if (
         label == "review"
-        or mail.unsupported_attachment
         or mail.forwarded
         or mail.bulk_promotion
         or review_reason(fields(mail, False))
     ):
         reason = "Ambiguous or unsupported message"
     elif (
-        not signal
+        (not signal and not notice)
         or len(ids) > 1
         or len(exact) > 1
-        or BLOCK.search(mail.subject + " " + mail.authored)
+        or (not notice and BLOCK.search(mail.subject + " " + mail.authored))
         or (
             label == "offer"
             and re.search(
@@ -208,11 +232,17 @@ def track(owner, source, mail, prediction, sent):
         reason = "Verify the proposed change"
     elif not sender or len(sender) > 160 or "@" not in sender:
         reason = "Sender unclear"
-    elif label == "application" and re.search(
-        r"\b(?:interview|offer|assessment|shortlisted)\b", mail.authored, re.IGNORECASE
+    elif (
+        not notice
+        and label == "application"
+        and re.search(
+            r"\b(?:interview|offer|assessment|shortlisted)\b",
+            mail.authored,
+            re.IGNORECASE,
+        )
     ):
         reason = "Multiple possible stages"
-    if signal:
+    if signal and not notice:
         spans["stage"] = ["body", *signal.span()]
     # A same-sender, same-thread follow-up can omit the job title. Never
     # inherit identity from a different mailbox or from an unassigned event.
@@ -248,7 +278,7 @@ def track(owner, source, mail, prediction, sent):
         role=role,
         identifier=identifier,
         stage=stage,
-        family=FAMILY[stage],
+        family="screening" if notice and label == "application" else FAMILY[stage],
         reason=reason,
         spans=spans,
         recruiter=sender[:160],
@@ -271,8 +301,23 @@ def track(owner, source, mail, prediction, sent):
             .values_list("application_id", flat=True)
             .first()
         )
-    apply_event(owner, event, suggested=str(suggested) if suggested else None)
-    event.save()
+    apply_event(
+        owner,
+        event,
+        # The first message in the import window may already be a later stage.
+        allow_first_contact=label in {"application", "interview", "assessment"}
+        and not event.reason,
+        suggested=str(suggested) if suggested else None,
+    )
+    if prior:
+        # Only replace a pristine unresolved event after a successful recheck.
+        if not event.application_id:
+            return "Review"
+        event.pk = prior.pk
+        event.version = prior.version + 1
+        event.save(force_update=True)
+    else:
+        event.save()
     for data in extras:
         append(event.application, event, data)
     if event.application_id:
